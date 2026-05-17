@@ -18,6 +18,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.IO;
+using System.Collections.Concurrent;
 
 namespace GITPolyByFabi198.Views
 {
@@ -31,8 +32,10 @@ namespace GITPolyByFabi198.Views
         private string _urlDescargaEtiqueta = string.Empty;
         private bool _webViewInicializado = false;
         private string _idOrdenMain = "";
+        private bool _descargadorCorriendo = false;
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
+        private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
 
 
         public Orders(AuthService authService)
@@ -51,10 +54,10 @@ namespace GITPolyByFabi198.Views
         {
             try
             {
-                // 1. Inicializamos el WebView2 de forma limpia al arrancar la pantalla
+                
                 await WebPreview.EnsureCoreWebView2Async(null);
 
-                // 2. Extraemos el session_id del AuthService del Login
+                
                 var cookies = _authService.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
                 string sessionIdValue = "";
                 foreach (Cookie c in cookies)
@@ -64,7 +67,7 @@ namespace GITPolyByFabi198.Views
 
                 if (!string.IsNullOrEmpty(sessionIdValue))
                 {
-                    // 3. Clavamos la cookie de forma permanente en el perfil de Chromium
+                    
                     var cookieManager = WebPreview.CoreWebView2.CookieManager;
                     var chromiumCookie = cookieManager.CreateCookie("session_id", sessionIdValue, "git.gestionresellers.com.ar", "/");
                     cookieManager.AddOrUpdateCookie(chromiumCookie);
@@ -76,7 +79,70 @@ namespace GITPolyByFabi198.Views
             {
                 MessageBox.Show($"Error al inicializar el entorno de navegación: {ex.Message}");
             }
+
+            WebPreview.CoreWebView2.NavigationCompleted += async (s, args) =>
+            {
+
+                if (!args.IsSuccess) return;
+
+                await Task.Delay(300);
+
+                WebPreview.Focus();
+                if (WebPreview.CoreWebView2 != null)
+                {
+                    // CoreWebView2.MoveFocus no está disponible en todas las versiones del SDK.
+                    // En su lugar solicitamos que el documento tome el foco vía script.
+                    try
+                    {
+                        await WebPreview.CoreWebView2.ExecuteScriptAsync("if(document && document.body) document.body.focus();");
+                    }
+                    catch (Exception) { /* No crítico si falla */ }
+                }
+
+                //string scriptPorId = "document.getElementById('auto_select').checked = true;";
+                /*
+                string scriptAutoSelect = @"
+                    var cb = document.getElementById('auto_select');
+                        if (cb) {
+                            // 1. Lo tildamos si no está tildado ya
+                            cb.checked = true;
+
+                            // 2. Intentamos disparar el evento 'change' emulando el comportamiento nativo
+                            var event = new Event('change', { bubbles: true });
+                            cb.dispatchEvent(event);
+
+                    // 3. ESTRATEGIA DEFINITIVA: Llamamos directamente a la función que vimos en la consola.
+                    // Si el listener está registrado de forma global en el entorno, esto lo ejecuta de una.
+                        if (typeof auto_select === 'function') {
+                            auto_select();
+                        } else if (typeof cb.auto_select === 'function') {
+                            cb.auto_select();
+                        }
+                    }
+                 ";
+                */
+                string scriptSimple = @"
+    var cb = document.getElementById('auto_select');
+    if (cb) {
+        cb.checked = true; // Pasamos el IF de la función
+        auto_select();      // Disparamos el motor nativo del laburo
+    }
+";
+
+                try
+                {
+                    await WebPreview.CoreWebView2.ExecuteScriptAsync(scriptSimple);
+
+                }
+                catch (Exception jsEx)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Error al inyectar JS en el WebView2: {jsEx.Message}");
+                }
+
+            };
         }
+
+
 
 
         private async Task ProcesarBusquedaDeOrdenAsync(string idOrden)
@@ -87,17 +153,17 @@ namespace GITPolyByFabi198.Views
 
             try
             {
-                // Guardamos el ID en la variable global para que el NavigationCompleted sepa a quién vigilar
+                
                 _idOrdenMain = idOrden;
 
-                // Descargamos el HTML de la orden para el raspado de datos de tus TextBlocks en negro
+                
                 string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
                 string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
 
                 HtmlDocument doc = new HtmlDocument();
                 doc.LoadHtml(htmlContent);
 
-                // Mapeo de campos de texto (Rellenamos tus Labels/TextBlocks de la derecha)
+                
                 TxtTituloOrden.Text = $"Despacho de la Orden de Venta ID {idOrden}";
                 TxtFechaOrden.Text = "Fecha: " + ExtractTdValue(doc, "Fecha");
                 TxtClienteOrden.Text = "Cliente: " + ExtractTdValue(doc, "Cliente");
@@ -107,10 +173,10 @@ namespace GITPolyByFabi198.Views
 
                 await CargarEtiquetaOrdenAsync(idOrden);
 
-                // Hacemos visible el panel de la derecha
+                
                 OrderDetails.Visibility = Visibility.Visible;
 
-                // Cambiamos el link del WebView2 (aprovechando que ya tiene la sesión guardada)
+                
                 var ajaxNode = doc.DocumentNode.SelectSingleNode("//a[contains(@href, '/checkout?id=')]");
                 if (ajaxNode != null)
                 {
@@ -119,7 +185,7 @@ namespace GITPolyByFabi198.Views
                 }
                 else
                 {
-                    // Contingencia si no encuentra el nodo AJAX específico
+                    
                     WebPreview.CoreWebView2.Navigate(urlOrden);
                 }
             }
@@ -230,173 +296,212 @@ namespace GITPolyByFabi198.Views
             this.Cursor = Cursors.Wait;
             OrdenesAbiertas.Clear();
             OrdenesCerradas.Clear();
+            _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
 
-            try
-            {
-                // ETAPA 1: Traemos el feeder masivo (Páginas dinámicas)
-                List<JsonElement> todasLasOrdenes = await _authService.DescargarTodasLasOrdenesAsync(idTienda);
-
-                foreach (JsonElement orden in todasLasOrdenes)
-                {
-                    // Filtro Mercado Envíos
-                    string mlCarrier = orden.GetProperty("ml_carrier").GetString() ?? "";
-                    if (!mlCarrier.Contains("MERCADO ENVÍOS")) continue;
-
-                    // Filtro Cerradas de antes
-                    string claseCss = "";
-                    if (orden.TryGetProperty("__row_attributes", out JsonElement rowAttrs) && rowAttrs.TryGetProperty("class", out JsonElement classProp))
-                    {
-                        claseCss = classProp.GetString() ?? "";
-                    }
-                    if (claseCss == "all_pls_closed") continue;
-
-                    string actionsHtml = orden.GetProperty("actions").GetString() ?? "";
-                    string idOrden = ExtraerIdDeActions(actionsHtml);
-
-                    // Clavamos la orden en pantalla AL INSTANTE solo con el ID.
-                    // Visualmente el usuario va a ver: "1589334 - Cargando... - Cargando artículo..."
-                    OrdenesAbiertas.Add(new OrdenModel { Id = idOrden });
-                }
-
-                // Desbloqueamos el cursor rápido porque el usuario ya puede operar
-                this.Cursor = Cursors.Arrow;
-
-                // ETAPA 2: Disparamos el enriquecimiento en segundo plano (SIN usar await)
-                // Esto hace que corra en paralelo mientras el usuario cliquea o busca cosas
-                _ = EnriquecerDatosEnSegundoPlanoAsync();
-            }
-            catch (Exception ex)
-            {
-                this.Cursor = Cursors.Arrow;
-                MessageBox.Show($"Error inicial: {ex.Message}");
-            }
+            _ = Tarea1_DescargarYAgregarPaginasAsync(idTienda);
+            _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
         }
 
-        private async Task EnriquecerDatosEnSegundoPlanoAsync()
+        private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId)
         {
-            // Hacemos una copia local de los IDs actuales para iterar seguros
-            List<string> idsAProcesar = OrdenesAbiertas.Select(o => o.Id).ToList();
+            _descargadorCorriendo = true;
+            string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
+            int paginaActual = 1;
+            bool hayMasPaginas = true;
 
-            foreach (string id in idsAProcesar)
+            while (hayMasPaginas)
             {
+                var formData = new Dictionary<string, string>
+                {
+                    { "search_by", "search" }, { "customer", "" }, { "courier", "" },
+                    { "branch_office", "" }, { "shipment_method", "" },
+                    { "employee_id", tiendaId }, { "warehouse_id", "" },
+                    { "tg_paginate_orders_no", paginaActual.ToString() }, { "_", "" }
+                };
+
                 try
                 {
-                    // 1. Buscamos el artículo (HTML individual)
-                    string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={id}";
-                    string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
-
-                    HtmlDocument doc = new HtmlDocument();
-                    doc.LoadHtml(htmlContent);
-
-                    var nodoDescripcion = doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tbody//tr[contains(@class,'even') or contains(@class,'odd')][1]/td[2]") ??
-                      doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tr[1]/td[2]");
-
-                    string articuloScrapeado = "Sin descripción";
-
-                    if (nodoDescripcion != null)
-                    {
-                        // Limpiamos espacios raros o saltos de línea que a veces mete el sistema viejo
-                        articuloScrapeado = System.Net.WebUtility.HtmlDecode(nodoDescripcion.InnerText.Trim());
-                    }
-
-                    // 2. Buscamos el PDF (JSON de documentos)
-                    string etiquetaScrapeada = "Sin Etiqueta";
-                    string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={id}";
-                    var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
-
+                    // Descargamos UNA sola página
                     string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
-                    using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+
+                    using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
                     {
-                        JsonElement root = jsonDoc.RootElement;
-                        if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
+                        JsonElement root = doc.RootElement;
+
+                        if (root.TryGetProperty("orders", out JsonElement ordersArray) && ordersArray.ValueKind == JsonValueKind.Array)
                         {
-                            string namePdf = docs[0].GetProperty("name").GetString() ?? "";
-                            etiquetaScrapeada = FormatearNombreEtiqueta(namePdf); // Tu lógica de Substring
+                            int cantidadDeOrdenes = ordersArray.GetArrayLength();
+
+                            // Condición de corte: página vacía
+                            if (cantidadDeOrdenes == 0)
+                            {
+                                hayMasPaginas = false;
+                                break;
+                            }
+
+                            // Procesamos los 10 resultados de ESTA página
+                            foreach (JsonElement orden in ordersArray.EnumerateArray())
+                            {
+                                // Filtro 1: Mercado Envíos
+                                string mlCarrier = orden.GetProperty("ml_carrier").GetString() ?? "";
+                                if (!mlCarrier.Contains("MERCADO ENVÍOS")) continue;
+
+                                // Filtro 2: Descartar cerradas viejas
+                                string claseCss = "";
+                                if (orden.TryGetProperty("__row_attributes", out JsonElement rowAttrs) && rowAttrs.TryGetProperty("class", out JsonElement classProp))
+                                {
+                                    claseCss = classProp.GetString() ?? "";
+                                }
+                                if (claseCss == "all_pls_closed") continue;
+
+                                string actionsHtml = orden.GetProperty("actions").GetString() ?? "";
+                                string idOrden = ExtraerIdDeActions(actionsHtml);
+
+                                // ¡Mágia de la opción 2!: Agregamos al ListBox de inmediato.
+                                // El usuario ya lo ve en pantalla a los pocos segundos de iniciar.
+                                App.Current.Dispatcher.Invoke(() => {
+                                    OrdenesAbiertas.Add(new OrdenModel { Id = idOrden });
+                                });
+
+                                // Seteamos el ID en la cola para que la Tarea 2 empiece a morderlo
+                                _colaIdsParaEnriquecer.Enqueue(idOrden);
+                            }
+
+                            paginaActual++; // Avanzamos a la siguiente página web
+                        }
+                        else
+                        {
+                            hayMasPaginas = false;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Error en Tarea 1 (Pág {paginaActual}): {ex.Message}");
+                    hayMasPaginas = false;
+                }
+
+                
+                await Task.Delay(50);
+            }
+
+            _descargadorCorriendo = false;
+        }
+
+        private async Task Tarea2_EnriquecerDatosEnFlujoAsync()
+        {
+            
+            while (_descargadorCorriendo || !_colaIdsParaEnriquecer.IsEmpty)
+            {
+                
+                if (_colaIdsParaEnriquecer.TryDequeue(out string id))
+                {
+                    try
+                    {
+                        
+                        string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={id}";
+                        string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
+
+                        HtmlDocument doc = new HtmlDocument();
+                        doc.LoadHtml(htmlContent);
+
+                        var nodoDescripcion = doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tbody//tr[contains(@class,'even') or contains(@class,'odd')][1]/td[2]") ??
+                                              doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tr[1]/td[2]");
+                        string articuloScrapeado = nodoDescripcion != null ? System.Net.WebUtility.HtmlDecode(nodoDescripcion.InnerText.Trim()) : "Sin descripción";
+
+                        
+                        string etiquetaScrapeada = "Sin Etiqueta";
+                        string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={id}";
+                        var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
+
+                        string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
+                        using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+                        {
+                            JsonElement root = jsonDoc.RootElement;
+                            if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
+                            {
+                                string namePdf = docs[0].GetProperty("name").GetString() ?? "";
+                                etiquetaScrapeada = FormatearNombreEtiqueta(namePdf);
+                            }
+                        }
+
+                        
+                        var ordenAModificar = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
+                        if (ordenAModificar != null)
+                        {
+                            ordenAModificar.Descripcion = articuloScrapeado;
+                            ordenAModificar.Etiqueta = etiquetaScrapeada;
+                        }
+                    }
+                    catch
+                    {
+                        var ordenFallida = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
+                        if (ordenFallida != null)
+                        {
+                            ordenFallida.Etiqueta = "Error";
+                            ordenFallida.Descripcion = "Detalle no disponible";
                         }
                     }
 
-                    // 3. ¡REGLA DE SEGURIDAD ABSOLUTA!: Buscamos el ítem por el número de orden exacto
-                    // Evitamos buscar por posición, por si la lista cambió mientras hacíamos el GET web.
-                    var ordenAModificar = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
-
-                    if (ordenAModificar != null)
-                    {
-                        // Al setear estos valores, la interfaz INotifyPropertyChanged se dispara 
-                        // y el renglón de la pantalla se edita mágicamente en tiempo real.
-                        ordenAModificar.Descripcion = articuloScrapeado;
-                        ordenAModificar.Etiqueta = etiquetaScrapeada;
-                    }
+                    
+                    await Task.Delay(150);
                 }
-                catch
+                else
                 {
-                    // Si falla una orden en particular, la salteamos para que siga completando el resto de la tanda
-                    var ordenFallida = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
-                    if (ordenFallida != null)
-                    {
-                        ordenFallida.Etiqueta = "Error";
-                        ordenFallida.Descripcion = "Detalle no disponible temporalmente";
-                    }
+                    
+                    await Task.Delay(200);
                 }
-
-                // Opcional: Le metemos un delay de 100ms entre consultas para no saturar el servidor viejo de tu laburo
-                await Task.Delay(100);
             }
         }
 
         private async Task<bool> VerificarSiOrdenSigueAbiertaAsync(string idOrden)
         {
-            // Armamos la URL individual de la orden
+            
             string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
 
             try
             {
-                // Consultamos el HTML por detrás usando el HttpClient con la sesión activa
+                
                 string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
 
-                // REGLA 1: Si el sistema la entregó y la sacó de circulación, el HTML va a venir vacío,
-                // o te va a redirigir al index/login, o va a decir que no existe.
+                
                 if (string.IsNullOrEmpty(htmlContent) ||
                     htmlContent.Contains("Bienvenidos a GIT") ||
                     htmlContent.Contains("Lista de Ordenes de Venta"))
                 {
-                    // Si desapareció o te sacó de la página, es porque se cerró/entregó por sistema
+                    
                     return false;
                 }
 
-                // Cargamos el HTML para analizarlo con AgilityPack
+                
                 HtmlDocument doc = new HtmlDocument();
                 doc.LoadHtml(htmlContent);
 
-                // REGLA 2: Buscamos si en la tabla general de la orden ya figura la clase de cerrada.
-                // El feeder masivo usaba la clase "all_pls_closed" en el tr. Vamos a ver si en esta vista
-                // individual aparece el texto "Cerrado" o si las listas de empaque figuran como completadas.
+                
                 var nodoCerrado = doc.DocumentNode.SelectSingleNode("//td[contains(text(), 'Cerrado')]") ??
                                   doc.DocumentNode.SelectSingleNode("//span[contains(text(), 'Cerrada')]");
 
                 if (nodoCerrado != null)
                 {
-                    return false; // Encontró indicios de que está cerrada
+                    return false;
                 }
 
-                // REGLA 3: Chequeamos las listas de empaque. El HTML original dice "X lista(s) de empaque en progreso".
-                // Si dice "0 lista(s) de empaque en progreso", significa que se terminó el laburo ahí adentro.
+                
                 var nodoProgreso = doc.DocumentNode.SelectSingleNode("//p[contains(text(), '0 lista(s) de empaque en progreso')]");
                 if (nodoProgreso != null)
                 {
-                    return false; // No hay nada en progreso, se cerró
+                    return false;
                 }
 
-                // Si pasó todos los filtros y el HTML está intacto con cosas en progreso, sigue abierta
+                
                 return true;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error al verificar estado de orden {idOrden}: {ex.Message}");
 
-                // REGLA DE ORO: Si da un error de red porque el endpoint tiró un 404 o 500 al no encontrar 
-                // la orden (caso típico de cuando se entrega y el sistema viejo borra el sub-enlace), 
-                // asumimos a fines prácticos que ya se cerró.
+                
                 return false;
             }
         }
@@ -407,13 +512,13 @@ namespace GITPolyByFabi198.Views
 
             if (!sigueAbierta)
             {
-                // Buscamos el objeto por ID de forma directa
+                
                 var ordenCompleta = OrdenesAbiertas.FirstOrDefault(o => o.Id == idOrdenProcesada);
 
                 if (ordenCompleta != null)
                 {
                     OrdenesAbiertas.Remove(ordenCompleta);
-                    OrdenesCerradas.Add(ordenCompleta); // Se mueve conservando su PDF y descripción ya cargados
+                    OrdenesCerradas.Add(ordenCompleta);
                 }
             }
         }
