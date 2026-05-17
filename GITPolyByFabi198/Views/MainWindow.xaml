@@ -1,0 +1,49 @@
+﻿<Window x:Class="GITPolyByFabi198.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:GITPolyByFabi198"
+        mc:Ignorable="d"
+        Title="MainWindow" Height="450" Width="800">
+    <Border BorderBrush="White" BorderThickness="4" Margin="10">
+        <Border BorderBrush="Black" BorderThickness="1" Margin="2">
+
+            <Grid VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Border BorderBrush="Black" BorderThickness="1" Margin="2">
+                    <StackPanel Margin="10,10,10,10">
+
+                        <StackPanel HorizontalAlignment="Center" Margin="0,0,0,20">
+                            <Grid>
+                                <TextBlock Text="Polytech S.A" Foreground="Black" FontSize="18" FontWeight="Bold" FontFamily="Segoe UI" HorizontalAlignment="Center" Margin="0,10,0,5"/>
+                                <Rectangle Fill="#E31E24" Height="2" HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Margin="0,0,0,-2"/>
+                            </Grid>
+
+                            <TextBlock Text="&quot;Una empresa con principios no tiene fin&quot;" Foreground="#888888" FontSize="10" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                        </StackPanel>
+
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="200"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+
+                            <TextBlock Text="User Name:" Grid.Row="0" Grid.Column="0" Foreground="#FF0000" FontSize="14" FontWeight="Bold" Margin="0,0,10,10" VerticalAlignment="Center"/>
+                            <TextBlock Text="Password:" Grid.Row="1" Grid.Column="0" Foreground="#FF0000" FontSize="14" FontWeight="Bold" Margin="0,0,10,20" VerticalAlignment="Center"/>
+
+                            <TextBox Name="txtUsuario" Grid.Row="0" Grid.Column="1" Height="25" VerticalContentAlignment="Center" Background="White" BorderBrush="#CCCCCC" BorderThickness="1" Margin="0,0,0,10"/>
+                            <PasswordBox Name="txtPassword" Grid.Row="1" Grid.Column="1" Height="25" VerticalContentAlignment="Center" Background="White" BorderBrush="#CCCCCC" BorderThickness="1" Margin="0,0,0,20"/>
+                        </Grid>
+
+                        <Button Content="Login" Click="BtnIngresar_Click" Height="25" Width="50" HorizontalAlignment="Center" Background="Transparent" BorderBrush="Black" BorderThickness="1" Foreground="Black" FontSize="12" FontFamily="Segoe UI" Margin="0,0,0,10"/>
+
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>
