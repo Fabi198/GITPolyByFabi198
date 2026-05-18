@@ -1,10 +1,9 @@
 ﻿<Window x:Class="GITPolyByFabi198.Views.Orders"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        xmlns:local="clr-namespace:GITPolyByFabi198.Views"
         mc:Ignorable="d"
         Title="Orders" Height="450" Width="800">
     <Grid Margin="10">
@@ -76,14 +75,7 @@
                             </Expander>
 
                             <Expander Header="Abiertas" Foreground="Black" FontWeight="Bold" IsExpanded="True">
-                                <ListBox x:Name="LstAbiertas" 
-             DisplayMemberPath="TextoCompleto" 
-             Background="Transparent" 
-             BorderThickness="0" 
-             Foreground="Black" 
-             Margin="10,0,0,0"
-             MouseDoubleClick="LstAbiertas_MouseDoubleClick">
-
+                                <ListBox x:Name="LstAbiertas" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Foreground" Value="Black"/>
@@ -124,44 +116,190 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <Expander Header="TVs y Monitores" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstMonitores" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
+
                         <Expander Header="Impresoras" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstImpresoras" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
+
+                        <Expander Header="Gabinetes" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                            <ListBox x:Name="LstGabinetes" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Expander>
+
                         <Expander Header="Solidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstSolidos" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
+
                         <Expander Header="Memorias" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstMemorias" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
+
+                        <Expander Header="Mouse y Teclados" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                            <ListBox x:Name="LstMousesTeclados" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Expander>
+
+                        <Expander Header="Micros" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                            <ListBox x:Name="LstMicros" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
+                        </Expander>
+
                         <Expander Header="Rigidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstRigidos" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
+
                         <Expander Header="SDs y Externos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstSdsExternos" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
+
                         <Expander Header="PCs" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstPcs" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
+
                         <Expander Header="Miscelaneous" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <StackPanel Margin="15,0,0,0">
-                                <TextBlock Text="ID - 4UltEti - Desc" Foreground="Black" Margin="0,3"/>
-                            </StackPanel>
+                            <ListBox x:Name="LstMiscelaneous" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem">
+                                        <Setter Property="Foreground" Value="Black"/>
+                                        <Style.Triggers>
+                                            <Trigger Property="IsSelected" Value="True">
+                                                <Setter Property="Background" Value="#4A6572"/>
+                                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                                <Setter Property="FontWeight" Value="SemiBold"/>
+                                            </Trigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                            </ListBox>
                         </Expander>
                     </StackPanel>
                 </ScrollViewer>
@@ -190,6 +328,7 @@
                         </StackPanel>
 
                         <Button x:Name="BtnEtiqueta" Click="BtnEtiqueta_Click" Grid.Column="1" Content="Numero de eti" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black"/>
+                        <Button x:Name="BtnTest" Click="BtnTest_Click" Grid.Column="1" Content="Probar cerrar" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black"/>
                     </Grid>
 
                     <Border Grid.Row="1" BorderBrush="Black" BorderThickness="2" CornerRadius="8" Background="#D5D5D5">

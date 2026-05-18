@@ -36,6 +36,17 @@ namespace GITPolyByFabi198.Views
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
         private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
+        public ObservableCollection<OrdenModel> CatMonitores { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatImpresoras { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatSolidos { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatMemorias { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatMousesTeclados { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatRigidos { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatSdsExternos { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatPcs { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatMiscelaneous { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatGabinetes { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatMicros { get; set; } = new ObservableCollection<OrdenModel>();
 
 
         public Orders(AuthService authService)
@@ -48,16 +59,27 @@ namespace GITPolyByFabi198.Views
 
             LstAbiertas.ItemsSource = OrdenesAbiertas;
             LstCerradas.ItemsSource = OrdenesCerradas;
+            LstMonitores.ItemsSource = CatMonitores;
+            LstImpresoras.ItemsSource = CatImpresoras;
+            LstSolidos.ItemsSource = CatSolidos;
+            LstMemorias.ItemsSource = CatMemorias;
+            LstMousesTeclados.ItemsSource = CatMousesTeclados;
+            LstRigidos.ItemsSource = CatRigidos;
+            LstSdsExternos.ItemsSource = CatSdsExternos;
+            LstPcs.ItemsSource = CatPcs;
+            LstMiscelaneous.ItemsSource = CatMiscelaneous;
+            LstGabinetes.ItemsSource = CatGabinetes;
+            LstMicros.ItemsSource = CatMicros;
         }
 
         private async void Orders_Loaded(object sender, RoutedEventArgs e)
         {
             try
             {
-                
+
                 await WebPreview.EnsureCoreWebView2Async(null);
 
-                
+
                 var cookies = _authService.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
                 string sessionIdValue = "";
                 foreach (Cookie c in cookies)
@@ -67,7 +89,7 @@ namespace GITPolyByFabi198.Views
 
                 if (!string.IsNullOrEmpty(sessionIdValue))
                 {
-                    
+
                     var cookieManager = WebPreview.CoreWebView2.CookieManager;
                     var chromiumCookie = cookieManager.CreateCookie("session_id", sessionIdValue, "git.gestionresellers.com.ar", "/");
                     cookieManager.AddOrUpdateCookie(chromiumCookie);
@@ -87,47 +109,55 @@ namespace GITPolyByFabi198.Views
 
                 await Task.Delay(300);
 
+                string urlActual = WebPreview.Source.ToString();
+
+
+                if (urlActual.Contains("/sales_orders/so_check_out/so_check_out"))
+                {
+                    if (!string.IsNullOrEmpty(_idOrdenMain))
+                    {
+                        OrdenModel ordenProcesada = RemoverOrdenDeTodasLasCategorias(_idOrdenMain);
+
+                        App.Current.Dispatcher.Invoke(() =>
+                        {
+                            if (ordenProcesada != null)
+                            {
+                                OrdenesAbiertas.Remove(ordenProcesada);
+                                OrdenesCerradas.Add(ordenProcesada);
+                            }
+                            else
+                            {
+                                // Contingencia por si por algún motivo no estaba en las categorías
+                                OrdenesCerradas.Add(new OrdenModel { Id = _idOrdenMain, Descripcion = "Orden Cerrada" });
+                            }
+                        });
+
+
+
+                        _idOrdenMain = null;
+                    }
+                    return;
+                }
+
                 WebPreview.Focus();
                 if (WebPreview.CoreWebView2 != null)
                 {
-                    // CoreWebView2.MoveFocus no está disponible en todas las versiones del SDK.
-                    // En su lugar solicitamos que el documento tome el foco vía script.
+
                     try
                     {
                         await WebPreview.CoreWebView2.ExecuteScriptAsync("if(document && document.body) document.body.focus();");
                     }
-                    catch (Exception) { /* No crítico si falla */ }
+                    catch (Exception) { }
                 }
 
-                //string scriptPorId = "document.getElementById('auto_select').checked = true;";
-                /*
-                string scriptAutoSelect = @"
-                    var cb = document.getElementById('auto_select');
-                        if (cb) {
-                            // 1. Lo tildamos si no está tildado ya
-                            cb.checked = true;
 
-                            // 2. Intentamos disparar el evento 'change' emulando el comportamiento nativo
-                            var event = new Event('change', { bubbles: true });
-                            cb.dispatchEvent(event);
-
-                    // 3. ESTRATEGIA DEFINITIVA: Llamamos directamente a la función que vimos en la consola.
-                    // Si el listener está registrado de forma global en el entorno, esto lo ejecuta de una.
-                        if (typeof auto_select === 'function') {
-                            auto_select();
-                        } else if (typeof cb.auto_select === 'function') {
-                            cb.auto_select();
-                        }
-                    }
-                 ";
-                */
                 string scriptSimple = @"
-    var cb = document.getElementById('auto_select');
-    if (cb) {
-        cb.checked = true; // Pasamos el IF de la función
-        auto_select();      // Disparamos el motor nativo del laburo
-    }
-";
+                        var cb = document.getElementById('auto_select');
+                        if (cb) {
+                            cb.checked = true; // Pasamos el IF de la función
+                            auto_select();      // Disparamos el motor nativo del laburo
+                        }
+                    ";
 
                 try
                 {
@@ -143,27 +173,57 @@ namespace GITPolyByFabi198.Views
         }
 
 
+        private OrdenModel RemoverOrdenDeTodasLasCategorias(string idOrden)
+        {
 
+            var listasCategorias = new List<ObservableCollection<OrdenModel>> {
+                CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
+                CatMousesTeclados, CatRigidos, CatSdsExternos, CatPcs,
+                CatGabinetes, CatMicros, CatMiscelaneous
+            };
+
+            OrdenModel ordenEncontrada = null;
+
+
+            App.Current.Dispatcher.Invoke(() =>
+            {
+                foreach (var lista in listasCategorias)
+                {
+
+                    var item = lista.FirstOrDefault(o => o.Id == idOrden);
+                    if (item != null)
+                    {
+                        ordenEncontrada = item;
+                        lista.Remove(item);
+                        break;
+                    }
+                }
+            });
+
+            return ordenEncontrada;
+        }
 
         private async Task ProcesarBusquedaDeOrdenAsync(string idOrden)
         {
             if (string.IsNullOrEmpty(idOrden) || !_webViewInicializado) return;
 
             this.Cursor = Cursors.Wait;
+            await Task.Delay(1000);
+            this.Cursor = Cursors.Arrow;
 
             try
             {
-                
+
                 _idOrdenMain = idOrden;
 
-                
+
                 string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
                 string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
 
                 HtmlDocument doc = new HtmlDocument();
                 doc.LoadHtml(htmlContent);
 
-                
+
                 TxtTituloOrden.Text = $"Despacho de la Orden de Venta ID {idOrden}";
                 TxtFechaOrden.Text = "Fecha: " + ExtractTdValue(doc, "Fecha");
                 TxtClienteOrden.Text = "Cliente: " + ExtractTdValue(doc, "Cliente");
@@ -173,10 +233,10 @@ namespace GITPolyByFabi198.Views
 
                 await CargarEtiquetaOrdenAsync(idOrden);
 
-                
+
                 OrderDetails.Visibility = Visibility.Visible;
 
-                
+
                 var ajaxNode = doc.DocumentNode.SelectSingleNode("//a[contains(@href, '/checkout?id=')]");
                 if (ajaxNode != null)
                 {
@@ -185,7 +245,7 @@ namespace GITPolyByFabi198.Views
                 }
                 else
                 {
-                    
+
                     WebPreview.CoreWebView2.Navigate(urlOrden);
                 }
             }
@@ -193,18 +253,14 @@ namespace GITPolyByFabi198.Views
             {
                 MessageBox.Show($"Error al cargar la orden {idOrden}: {ex.Message}");
             }
-            finally
-            {
-                this.Cursor = Cursors.Arrow;
-            }
         }
 
         private async void LstAbiertas_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            
+
             if (LstAbiertas.SelectedItem is OrdenModel ordenSeleccionada)
             {
-                
+
                 await ProcesarBusquedaDeOrdenAsync(ordenSeleccionada.Id);
             }
         }
@@ -294,6 +350,8 @@ namespace GITPolyByFabi198.Views
 
             // Bloqueo rápido de interfaz solo para la primera consulta masiva
             this.Cursor = Cursors.Wait;
+            await Task.Delay(1000);
+            this.Cursor = Cursors.Arrow;
             OrdenesAbiertas.Clear();
             OrdenesCerradas.Clear();
             _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
@@ -360,7 +418,8 @@ namespace GITPolyByFabi198.Views
 
                                 // ¡Mágia de la opción 2!: Agregamos al ListBox de inmediato.
                                 // El usuario ya lo ve en pantalla a los pocos segundos de iniciar.
-                                App.Current.Dispatcher.Invoke(() => {
+                                App.Current.Dispatcher.Invoke(() =>
+                                {
                                     OrdenesAbiertas.Add(new OrdenModel { Id = idOrden });
                                 });
 
@@ -382,7 +441,7 @@ namespace GITPolyByFabi198.Views
                     hayMasPaginas = false;
                 }
 
-                
+
                 await Task.Delay(50);
             }
 
@@ -391,26 +450,67 @@ namespace GITPolyByFabi198.Views
 
         private async Task Tarea2_EnriquecerDatosEnFlujoAsync()
         {
-            
+
             while (_descargadorCorriendo || !_colaIdsParaEnriquecer.IsEmpty)
             {
-                
+
                 if (_colaIdsParaEnriquecer.TryDequeue(out string id))
                 {
                     try
                     {
-                        
+
                         string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={id}";
                         string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
 
                         HtmlDocument doc = new HtmlDocument();
                         doc.LoadHtml(htmlContent);
 
-                        var nodoDescripcion = doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tbody//tr[contains(@class,'even') or contains(@class,'odd')][1]/td[2]") ??
-                                              doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tr[1]/td[2]");
-                        string articuloScrapeado = nodoDescripcion != null ? System.Net.WebUtility.HtmlDecode(nodoDescripcion.InnerText.Trim()) : "Sin descripción";
+                        //var nodoDescripcion = doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tbody//tr[contains(@class,'even') or contains(@class,'odd')][1]/td[2]") ??
+                        //                      doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tr[1]/td[2]");
+                        //string articuloScrapeado = nodoDescripcion != null ? System.Net.WebUtility.HtmlDecode(nodoDescripcion.InnerText.Trim()) : "Sin descripción";
 
-                        
+                        var nodosArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]/td[2]");
+
+                        string articuloScrapeado = "Sin descripción";
+
+                        if (nodosArticulos != null && nodosArticulos.Count > 0)
+                        {
+                            // Guardamos la descripción del primer ítem por si NO es una PC (comportamiento original)
+                            articuloScrapeado = System.Net.WebUtility.HtmlDecode(nodosArticulos[0].InnerText.Trim());
+
+                            // Banderas para el detector de PCs (necesitamos las 5 en true)
+                            bool tieneMother = false;
+                            bool tieneGabinete = false;
+                            bool tieneRam = false;
+                            bool tieneSolido = false;
+                            bool tieneMicro = false;
+
+                            // Recorremos TODOS los artículos de ESTA orden para buscar los componentes
+                            if (nodosArticulos.Count >= 5)
+                            {
+                                foreach (var nodo in nodosArticulos)
+                                {
+                                    string nombreArticulo = System.Net.WebUtility.HtmlDecode(nodo.InnerText.Trim()).ToLower();
+
+                                    if (nombreArticulo.Contains("mother") || nombreArticulo.Contains("placa madre")) tieneMother = true;
+                                    else if (nombreArticulo.Contains("gabinete") || nombreArticulo.Contains("kit gabinete")) tieneGabinete = true;
+                                    else if (nombreArticulo.Contains("memoria") || nombreArticulo.Contains("ram")) tieneRam = true;
+                                    else if (nombreArticulo.Contains("ssd") || nombreArticulo.Contains("solido") || nombreArticulo.Contains("sólido")) tieneSolido = true;
+                                    else if (nombreArticulo.Contains("intel") || nombreArticulo.Contains("amd") || nombreArticulo.Contains("microprocesador") || nombreArticulo.Contains("procesador")) tieneMicro = true;
+                                }
+                            }
+
+                            // ¡ALERTA DE PC!: Si están los 5 componentes presentes, forzamos la descripción a "PC"
+                            if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
+                            {
+                                articuloScrapeado = "PC";
+                            }
+                        }
+
+
+
+
+
                         string etiquetaScrapeada = "Sin Etiqueta";
                         string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={id}";
                         var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
@@ -426,7 +526,7 @@ namespace GITPolyByFabi198.Views
                             }
                         }
 
-                        
+
                         var ordenAModificar = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
                         if (ordenAModificar != null)
                         {
@@ -444,41 +544,47 @@ namespace GITPolyByFabi198.Views
                         }
                     }
 
-                    
+
                     await Task.Delay(150);
                 }
                 else
                 {
-                    
+
                     await Task.Delay(200);
                 }
             }
+
+            var copiaAbiertas = OrdenesAbiertas.ToList();
+
+            await ClasificarYOrdenarTodoElBloqueAsync(copiaAbiertas);
+
+            System.Diagnostics.Debug.WriteLine("Clasificación de categorías completada en segundo plano.");
         }
 
         private async Task<bool> VerificarSiOrdenSigueAbiertaAsync(string idOrden)
         {
-            
+
             string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
 
             try
             {
-                
+
                 string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
 
-                
+
                 if (string.IsNullOrEmpty(htmlContent) ||
                     htmlContent.Contains("Bienvenidos a GIT") ||
                     htmlContent.Contains("Lista de Ordenes de Venta"))
                 {
-                    
+
                     return false;
                 }
 
-                
+
                 HtmlDocument doc = new HtmlDocument();
                 doc.LoadHtml(htmlContent);
 
-                
+
                 var nodoCerrado = doc.DocumentNode.SelectSingleNode("//td[contains(text(), 'Cerrado')]") ??
                                   doc.DocumentNode.SelectSingleNode("//span[contains(text(), 'Cerrada')]");
 
@@ -487,21 +593,21 @@ namespace GITPolyByFabi198.Views
                     return false;
                 }
 
-                
+
                 var nodoProgreso = doc.DocumentNode.SelectSingleNode("//p[contains(text(), '0 lista(s) de empaque en progreso')]");
                 if (nodoProgreso != null)
                 {
                     return false;
                 }
 
-                
+
                 return true;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error al verificar estado de orden {idOrden}: {ex.Message}");
 
-                
+
                 return false;
             }
         }
@@ -512,7 +618,7 @@ namespace GITPolyByFabi198.Views
 
             if (!sigueAbierta)
             {
-                
+
                 var ordenCompleta = OrdenesAbiertas.FirstOrDefault(o => o.Id == idOrdenProcesada);
 
                 if (ordenCompleta != null)
@@ -573,7 +679,7 @@ namespace GITPolyByFabi198.Views
             }
         }
 
-        
+
         private string FormatearNombreEtiqueta(string namePdf)
         {
             if (string.IsNullOrEmpty(namePdf)) return "Sin Etiqueta";
@@ -618,13 +724,141 @@ namespace GITPolyByFabi198.Views
 
         private string ObtenerIdTiendaSeleccionada()
         {
-            
+
             if (ComboTiendas.SelectedItem is ComboBoxItem selectedItem)
             {
                 return selectedItem.Tag.ToString();
             }
 
             return "";
+        }
+
+
+        private async Task ClasificarYOrdenarTodoElBloqueAsync(List<OrdenModel> listaDeOrdenes)
+        {
+            // Corremos todo el procesamiento pesado en un hilo de fondo (segundo plano)
+            await Task.Run(() =>
+            {
+                // 1. Creamos listas temporales para trabajar en memoria sin pisar la interfaz
+                var tempMonitores = new List<OrdenModel>();
+                var tempImpresoras = new List<OrdenModel>();
+                var tempSolidos = new List<OrdenModel>();
+                var tempMemorias = new List<OrdenModel>();
+                var tempMousesTeclados = new List<OrdenModel>();
+                var tempRigidos = new List<OrdenModel>();
+                var tempSdsExternos = new List<OrdenModel>();
+                var tempPcs = new List<OrdenModel>();
+                var tempMiscelaneous = new List<OrdenModel>();
+                var tempGabinetes = new List<OrdenModel>();
+                var tempMicros = new List<OrdenModel>();
+
+                // 2. Recorremos la lista que pasamos por parámetro y sumamos a la categoría
+                foreach (var orden in listaDeOrdenes)
+                {
+                    if (string.IsNullOrEmpty(orden.Descripcion))
+                    {
+                        tempMiscelaneous.Add(orden);
+                        continue;
+                    }
+
+                    string desc = orden.Descripcion.ToLower();
+
+                    if (desc.Contains("mouse") || desc.Contains("teclado") || desc.Contains("kit teclado") || desc.Contains("auricular") || desc.Contains("webcam"))
+                        tempMousesTeclados.Add(orden);
+                    else if (desc.Contains("impresora") || desc.Contains("multifuncion"))
+                        tempImpresoras.Add(orden);
+                    else if (desc.Contains("ssd") || desc.Contains("solido") || desc.Contains("sólido"))
+                        tempSolidos.Add(orden);
+                    else if (desc.Contains("ddr4") || desc.Contains("ram") || desc.Contains("ddr5"))
+                        tempMemorias.Add(orden);
+                    else if (desc.Contains("monitor") || desc.Contains("tv") || desc.Contains("pantalla") || desc.Contains("televisor"))
+                        tempMonitores.Add(orden);
+                    else if (desc.Contains("gabinete"))
+                        tempGabinetes.Add(orden);
+                    else if (desc.Contains("micro ") || desc.Contains("micro procesador") || desc.Contains("amd") || desc.Contains("intel"))
+                        tempMicros.Add(orden);
+                    else if (desc.Contains("disco rigido") || desc.Contains("hdd") || desc.Contains("rígido"))
+                        tempRigidos.Add(orden);
+                    else if (desc.Contains("sd") || desc.Contains("micro sd") || desc.Contains("externo") || desc.Contains("pendrive"))
+                        tempSdsExternos.Add(orden);
+                    else if (desc.Contains("pc"))
+                        tempPcs.Add(orden);
+                    else
+                        tempMiscelaneous.Add(orden);
+                }
+
+                // 3. Aplicamos el DOBLE CRITERIO DE ORDENAMIENTO a cada lista temporal
+                // Primero por descripción alfabética, desempata por ID de orden (antigüedad)
+                var ordMonitores = tempMonitores.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordImpresoras = tempImpresoras.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordSolidos = tempSolidos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordMemorias = tempMemorias.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordMousesTeclados = tempMousesTeclados.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordRigidos = tempRigidos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordSdsExternos = tempSdsExternos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordPcs = tempPcs.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordMiscelaneous = tempMiscelaneous.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordGabinetes = tempGabinetes.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordMicros = tempMicros.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+
+                // 4. Volcamos todo junto a las colecciones de la interfaz usando el Dispatcher
+                App.Current.Dispatcher.Invoke(() =>
+                {
+                    ActualizarColeccion(CatMonitores, ordMonitores);
+                    ActualizarColeccion(CatImpresoras, ordImpresoras);
+                    ActualizarColeccion(CatSolidos, ordSolidos);
+                    ActualizarColeccion(CatMemorias, ordMemorias);
+                    ActualizarColeccion(CatMousesTeclados, ordMousesTeclados);
+                    ActualizarColeccion(CatRigidos, ordRigidos);
+                    ActualizarColeccion(CatSdsExternos, ordSdsExternos);
+                    ActualizarColeccion(CatPcs, ordPcs);
+                    ActualizarColeccion(CatMiscelaneous, ordMiscelaneous);
+                    ActualizarColeccion(CatGabinetes, ordGabinetes);
+                    ActualizarColeccion(CatMicros, ordMicros);
+                });
+            });
+        }
+
+        // Método auxiliar para limpiar y llenar las ObservableCollections sin romper el enlace de WPF
+        private void ActualizarColeccion(ObservableCollection<OrdenModel> destino, List<OrdenModel> origen)
+        {
+            destino.Clear();
+            foreach (var item in origen)
+            {
+                destino.Add(item);
+            }
+        }
+
+        private async void LstCategorias_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+            // El 'sender' es el ListBox que el usuario clickeó (Mouses, Micros, Gabinetes, etc.)
+            if (sender is ListBox listBoxActivo && listBoxActivo.SelectedItem is OrdenModel ordenSeleccionada)
+            {
+                // Lanzamos el método core de búsqueda que ya teníamos mapeado con el WebView2
+                await ProcesarBusquedaDeOrdenAsync(ordenSeleccionada.Id);
+            }
+        }
+
+        private void BtnTest_Click(object sender, RoutedEventArgs e)
+        {
+            OrdenModel ordenProcesada = RemoverOrdenDeTodasLasCategorias(_idOrdenMain);
+
+            App.Current.Dispatcher.Invoke(() =>
+            {
+                if (ordenProcesada != null)
+                {
+                    OrdenesAbiertas.Remove(ordenProcesada);
+                    OrdenesCerradas.Add(ordenProcesada);
+                }
+                else
+                {
+                    // Contingencia por si por algún motivo no estaba en las categorías
+                    OrdenesCerradas.Add(new OrdenModel { Id = _idOrdenMain, Descripcion = "Orden Cerrada" });
+                }
+            });
+
+
+            _idOrdenMain = null;
         }
     }
 }

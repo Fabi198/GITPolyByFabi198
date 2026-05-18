@@ -1,5 +1,7 @@
-﻿using GITPolyByFabi198.Services;
+﻿using GITPolyByFabi198.Moldes;
+using GITPolyByFabi198.Services;
 using GITPolyByFabi198.Views;
+using System.Collections.ObjectModel;
 using System.Text;
 using System.Windows;
 using System.Windows.Controls;
@@ -19,50 +21,62 @@ namespace GITPolyByFabi198
     public partial class MainWindow : Window
     {
 
+        public ObservableCollection<ProfileModel> Perfiles { get; set; }
+
         public MainWindow()
         {
             InitializeComponent();
+
+            var perfilesGuardados = ProfileService.CargarPerfiles();
+            Perfiles = new ObservableCollection<ProfileModel>(perfilesGuardados);
+
+
+            ItemsPerfiles.ItemsSource = Perfiles;
         }
 
-        private async void BtnIngresar_Click(object sender, RoutedEventArgs e)
+        private async void BtnPerfil_Click(object sender, RoutedEventArgs e)
         {
-            
-            var boton = (Button)sender;
-            boton.IsEnabled = false;
-
-            AuthService authService = new AuthService();
-
-            try
+            if (sender is Button boton && boton.Tag is ProfileModel perfilSeleccionado)
             {
-                string usuario = txtUsuario.Text;
-                string password = txtPassword.Password;
+                AuthService authService = new AuthService();
 
-                // Ejecuta el login apuntando a /login y chequea la cookie de sesión
-                bool loginExitoso = await authService.LoginAsync(usuario, password);
-
-                if (loginExitoso)
+                try
                 {
-                    // Si tiene la cookie session_id, abre Orders y destruye el Login
-                    Orders ventanaOrders = new Orders(authService);
-                    ventanaOrders.Show();
-                    this.Close();
+                    string usuario = perfilSeleccionado.Username;
+                    string password = perfilSeleccionado.Password;
+
+                    // Ejecuta el login apuntando a /login y chequea la cookie de sesión
+                    bool loginExitoso = await authService.LoginAsync(usuario, password);
+
+                    if (loginExitoso)
+                    {
+                        // Si tiene la cookie session_id, abre Orders y destruye el Login
+                        Orders ventanaOrders = new Orders(authService);
+                        ventanaOrders.Show();
+                        this.Close();
+                    }
+                    else
+                    {
+                        MessageBox.Show("No se pudo comprobar la cookie de sesión (session_id).", "Error de Validación", MessageBoxButton.OK, MessageBoxImage.Warning);
+                    }
+
                 }
-                else
+                catch (Exception ex)
                 {
-                    MessageBox.Show("No se pudo comprobar la cookie de sesión (session_id).", "Error de Validación", MessageBoxButton.OK, MessageBoxImage.Warning);
+
+                    MessageBox.Show($"Error al iniciar sesión: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+
                 }
 
+                this.Close();
             }
-            catch (Exception ex)
-            {
+        }
 
-                MessageBox.Show($"Error al iniciar sesión: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-
-            }
-            finally
-            {
-                boton.IsEnabled = true;
-            }
+        private void BtnAnadirPerfil_Click(object sender, RoutedEventArgs e)
+        {
+            NewProfile ventanaNewProfile = new NewProfile();
+            ventanaNewProfile.Show();
+            this.Close();
         }
     }
 }
