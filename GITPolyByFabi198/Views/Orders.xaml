@@ -332,7 +332,7 @@
                     </Grid>
 
                     <Border Grid.Row="1" BorderBrush="Black" BorderThickness="2" CornerRadius="8" Background="#D5D5D5">
-                        <wpf:WebView2 x:Name="WebPreview" />
+                        <wpf:WebView2 x:Name="WebPreview"/>
                     </Border>
                 </Grid>
             </Border>

@@ -1,4 +1,5 @@
-﻿using System.Configuration;
+﻿using GITPolyByFabi198.Moldes;
+using System.Configuration;
 using System.Data;
 using System.Windows;
 
@@ -9,6 +10,11 @@ namespace GITPolyByFabi198
     /// </summary>
     public partial class App : Application
     {
+
+        public static ProfileModel PerfilActivo { get; set; }
+
+
+
     }
 
 }

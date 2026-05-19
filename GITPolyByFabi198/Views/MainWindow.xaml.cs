@@ -50,6 +50,9 @@ namespace GITPolyByFabi198
 
                     if (loginExitoso)
                     {
+
+                        App.PerfilActivo = perfilSeleccionado;
+
                         // Si tiene la cookie session_id, abre Orders y destruye el Login
                         Orders ventanaOrders = new Orders(authService);
                         ventanaOrders.Show();

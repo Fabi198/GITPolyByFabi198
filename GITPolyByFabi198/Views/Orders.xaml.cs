@@ -33,6 +33,7 @@ namespace GITPolyByFabi198.Views
         private bool _webViewInicializado = false;
         private string _idOrdenMain = "";
         private bool _descargadorCorriendo = false;
+        private string _urlOrdenOriginal = null;
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
         private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
@@ -102,6 +103,72 @@ namespace GITPolyByFabi198.Views
                 MessageBox.Show($"Error al inicializar el entorno de navegación: {ex.Message}");
             }
 
+            WebPreview.SourceChanged += async (s, args) =>
+            {
+                string urlActual = WebPreview.Source.ToString();
+                System.Diagnostics.Debug.WriteLine($"[RADAR URL] Cambio de dirección detectado a: {urlActual}");
+
+                // Si la URL contiene la palabra login o auth, atacamos sin esperar a que termine de cargar
+                if (urlActual.Contains("login") || urlActual.Contains("auth") || urlActual.Contains("sign_in"))
+                {
+                    System.Diagnostics.Debug.WriteLine("[RADAR URL] ¡PANTALLA DE LOGIN DETECTADA POR URL!");
+
+                    // Esperamos un pestañeo mínimo para que el HTML base exista en memoria
+                    await Task.Delay(200);
+
+                    if (App.PerfilActivo != null)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[RADAR URL] Inyectando datos para: {App.PerfilActivo.Username}");
+
+                        string userSeguro = App.PerfilActivo.Username;
+                        string passSegura = App.PerfilActivo.Password;
+
+                        // Modificación clave en JS: Usamos un intervalo para asegurarnos de clavar los datos 
+                        // apenas los inputs aparezcan en el DOM del navegador
+                        string scriptInyeccionRapida = $@"
+                    (function() {{
+                        var intentos = 0;
+                        var inter = setInterval(function() {{
+                            var userInput = document.getElementById('user_name');
+                            var passInput = document.getElementById('password') || document.getElementById('user_password');
+                            var btnLogin = document.querySelector('input[name=""login""]');
+                            
+                            if (userInput && passInput) {{
+                                clearInterval(inter);
+                                userInput.value = '{userSeguro}';
+                                passInput.value = '{passSegura}';
+                                if (btnLogin) {{
+                                    btnLogin.click();
+                                }} else if (userInput.form) {{
+                                    userInput.form.submit();
+                                }}
+                            }}
+                            intentos++;
+                            if(intentos > 10) clearInterval(inter); // Aborta si pasa mucho tiempo
+                        }}, 100);
+                    }})();";
+
+                        await WebPreview.CoreWebView2.ExecuteScriptAsync(scriptInyeccionRapida);
+                    }
+                }
+
+                
+                if (!urlActual.Contains("login") && !urlActual.Contains("auth") && _urlOrdenOriginal != null)
+                {
+                    // Verificamos que no estemos ya en la orden para evitar bucles
+                    if (urlActual != _urlOrdenOriginal)
+                    {
+                        string urlDestino = _urlOrdenOriginal;
+                        _urlOrdenOriginal = null; // Limpiamos la memoria inmediatamente para evitar loops
+
+                        System.Diagnostics.Debug.WriteLine($"[TELETRANSPORTE] ¡Login superado! Redirigiendo a la orden original: {urlDestino}");
+
+                        // Forzamos al WebView a saltar directo a la orden
+                        WebPreview.CoreWebView2.Navigate(urlDestino);
+                    }
+                }
+            };
+
             WebPreview.CoreWebView2.NavigationCompleted += async (s, args) =>
             {
 
@@ -110,6 +177,7 @@ namespace GITPolyByFabi198.Views
                 await Task.Delay(300);
 
                 string urlActual = WebPreview.Source.ToString();
+                System.Diagnostics.Debug.WriteLine($"[RADAR LOGIN JS] Resultado de urlActual: {urlActual}");
 
 
                 if (urlActual.Contains("/sales_orders/so_check_out/so_check_out"))
@@ -241,6 +309,7 @@ namespace GITPolyByFabi198.Views
                 if (ajaxNode != null)
                 {
                     string urlAjaxCompleta = "https://git.gestionresellers.com.ar" + ajaxNode.GetAttributeValue("href", "");
+                    _urlOrdenOriginal = urlAjaxCompleta;
                     WebPreview.CoreWebView2.Navigate(urlAjaxCompleta);
                 }
                 else
@@ -353,7 +422,6 @@ namespace GITPolyByFabi198.Views
             await Task.Delay(1000);
             this.Cursor = Cursors.Arrow;
             OrdenesAbiertas.Clear();
-            OrdenesCerradas.Clear();
             _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
 
             _ = Tarea1_DescargarYAgregarPaginasAsync(idTienda);
@@ -860,5 +928,6 @@ namespace GITPolyByFabi198.Views
 
             _idOrdenMain = null;
         }
+
     }
 }

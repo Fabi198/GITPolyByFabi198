@@ -23,14 +23,36 @@
                                 <ControlTemplate TargetType="Button">
                                     <StackPanel>
                                         <Grid Width="160" Height="160">
-                                            <Ellipse Width="150" Height="150">
+
+                                            <Ellipse x:Name="BordeFondo" 
+                                 Stroke="#6366F1" 
+                                 StrokeThickness="3" 
+                                 Width="158" 
+                                 Height="158"/>
+
+                                            <Ellipse Width="146" Height="146">
                                                 <Ellipse.Fill>
-                                                    <ImageBrush ImageSource="https://placehold.co/150x150/6366f1/ffffff?text=User" Stretch="UniformToFill"/>
+                                                    <ImageBrush ImageSource="{Binding AvatarUrl, TargetNullValue='https://placehold.co/150x150/312e81/ffffff?text=User'}" 
+                                            Stretch="UniformToFill"/>
                                                 </Ellipse.Fill>
                                             </Ellipse>
+
                                         </Grid>
+
                                         <TextBlock Text="{Binding Nombre}" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="20" FontWeight="SemiBold"/>
                                     </StackPanel>
+
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="BordeFondo" Property="Stroke" Value="#FFFFFF"/>
+                                            <Setter TargetName="BordeFondo" Property="Effect">
+                                                <Setter.Value>
+                                                    <DropShadowEffect Color="White" BlurRadius="10" ShadowDepth="0" Opacity="0.6"/>
+                                                </Setter.Value>
+                                            </Setter>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+
                                 </ControlTemplate>
                             </Button.Template>
                         </Button>

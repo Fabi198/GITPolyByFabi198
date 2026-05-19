@@ -49,12 +49,15 @@ namespace GITPolyByFabi198.Views
 
                 if (loginExitoso)
                 {
+
+                    string rutaAvatarInterna = ProfileService.OptimizarYGuardarAvatar(txtAvatarPath.Text, txtUsuario.Text);
+
                     var nuevoPerfil = new ProfileModel
                     {
                         Nombre = txtName.Text,
                         Username = txtUsuario.Text,
                         Password = txtPassword.Password,
-                        AvatarUrl = string.IsNullOrWhiteSpace(txtAvatarPath.Text) ? null : txtAvatarPath.Text
+                        AvatarUrl = rutaAvatarInterna
                     };
 
                     // 1. CONTROL DE SEGURIDAD: Si Perfiles es null, creamos una lista limpia o la cargamos del disco
@@ -70,6 +73,8 @@ namespace GITPolyByFabi198.Views
 
                     // 3. Persistimos la lista completa (incluyendo al nuevo usuario) en el JSON
                     ProfileService.GuardarPerfiles(Perfiles.ToList());
+
+                    App.PerfilActivo = nuevoPerfil;
 
                     // 4. Continuamos al flujo principal
                     MainWindow mainWindow = new MainWindow();
