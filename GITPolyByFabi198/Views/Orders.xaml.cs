@@ -324,6 +324,16 @@ namespace GITPolyByFabi198.Views
             }
         }
 
+        private async void LstCerradas_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
+        {
+
+            if (LstCerradas.SelectedItem is OrdenModel ordenSeleccionada)
+            {
+
+                await ProcesarBusquedaDeOrdenAsync(ordenSeleccionada.Id);
+            }
+        }
+
         private async void LstAbiertas_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
 
@@ -419,7 +429,7 @@ namespace GITPolyByFabi198.Views
 
             // Bloqueo rápido de interfaz solo para la primera consulta masiva
             this.Cursor = Cursors.Wait;
-            await Task.Delay(1000);
+            await Task.Delay(2000);
             this.Cursor = Cursors.Arrow;
             OrdenesAbiertas.Clear();
             _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
@@ -435,6 +445,12 @@ namespace GITPolyByFabi198.Views
             string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
             int paginaActual = 1;
             bool hayMasPaginas = true;
+
+            App.Current.Dispatcher.Invoke(() =>
+            {
+                PanelProgresoCarga.Visibility = Visibility.Visible;
+                TxtEstadoCarga.Text = "Conectando con Gestión Resellers...";
+            });
 
             while (hayMasPaginas)
             {
@@ -495,6 +511,12 @@ namespace GITPolyByFabi198.Views
                                 _colaIdsParaEnriquecer.Enqueue(idOrden);
                             }
 
+                            int pagLogica = paginaActual;
+                            App.Current.Dispatcher.Invoke(() =>
+                            {
+                                TxtEstadoCarga.Text = $"Escaneando página {pagLogica}... ({OrdenesAbiertas.Count} órdenes válidas)";
+                            });
+
                             paginaActual++; // Avanzamos a la siguiente página web
                         }
                         else
@@ -512,6 +534,11 @@ namespace GITPolyByFabi198.Views
 
                 await Task.Delay(50);
             }
+
+            App.Current.Dispatcher.Invoke(() =>
+            {
+                PanelProgresoCarga.Visibility = Visibility.Collapsed;
+            });
 
             _descargadorCorriendo = false;
         }
@@ -927,6 +954,103 @@ namespace GITPolyByFabi198.Views
 
 
             _idOrdenMain = null;
+        }
+
+
+        private void ConfirmSearchButton_Click(object sender, RoutedEventArgs e)
+        {
+            string criterio = TxtBuscarFiltro.Text.Trim().ToUpper();
+            if (string.IsNullOrEmpty(criterio)) return;
+
+            // Determinamos el tipo de búsqueda por la longitud
+            bool esBusquedaPorEtiqueta = (criterio.Length == 4);
+
+            OrdenModel ordenEncontrada = null;
+            bool esAbierta = false;
+
+            // 2. PRIMERA FASE: Buscar en la lista de Abiertas
+            foreach (OrdenModel orden in LstAbiertas.Items)
+            {
+                if (esBusquedaPorEtiqueta)
+                {
+                    if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
+                    {
+                        ordenEncontrada = orden;
+                        esAbierta = true;
+                        break;
+                    }
+                }
+                else
+                {
+                    if (orden.Id.ToUpper().Contains(criterio))
+                    {
+                        ordenEncontrada = orden;
+                        esAbierta = true;
+                        break;
+                    }
+                }
+            }
+
+            // 3. SEGUNDA FASE: Si no apareció en abiertas, buscamos en Cerradas
+            if (ordenEncontrada == null)
+            {
+                foreach (OrdenModel orden in LstCerradas.Items)
+                {
+                    if (esBusquedaPorEtiqueta)
+                    {
+                        if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
+                        {
+                            ordenEncontrada = orden;
+                            esAbierta = false;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        if (orden.Id.ToUpper().Contains(criterio))
+                        {
+                            ordenEncontrada = orden;
+                            esAbierta = false;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            // 4. ACCIÓN VISUAL INTELIGENTE
+            if (ordenEncontrada != null)
+            {
+                if (esAbierta)
+                {
+                    // Operamos sobre el contenedor de Abiertas
+                    if (!ExpAbiertas.IsExpanded) ExpAbiertas.IsExpanded = true;
+
+                    LstAbiertas.SelectedItem = ordenEncontrada;
+
+                    var listBoxItem = (ListBoxItem)LstAbiertas.ItemContainerGenerator.ContainerFromItem(ordenEncontrada);
+                    listBoxItem?.Focus();
+
+                    LstAbiertas.ScrollIntoView(ordenEncontrada);
+                }
+                else
+                {
+                    // Operamos sobre el contenedor de Cerradas (Asegurate de ponerle Name="ExpCerradas" en tu XAML)
+                    if (!ExpCerradas.IsExpanded) ExpCerradas.IsExpanded = true;
+
+                    LstCerradas.SelectedItem = ordenEncontrada;
+
+                    var listBoxItem = (ListBoxItem)LstCerradas.ItemContainerGenerator.ContainerFromItem(ordenEncontrada);
+                    listBoxItem?.Focus();
+
+                    LstCerradas.ScrollIntoView(ordenEncontrada);
+                }
+            }
+            else
+            {
+                string tipoFiltro = esBusquedaPorEtiqueta ? "últimos 4 dígitos de etiqueta" : "ID de orden";
+                MessageBox.Show($"No se encontró ninguna orden (Abierta o Cerrada) que coincida con el {tipoFiltro}: '{criterio}'",
+                                "Búsqueda sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
         }
 
     }
