@@ -7,6 +7,8 @@ using Google.Apis.Sheets.v4;
 using Google.Apis.Sheets.v4.Data;
 using HtmlAgilityPack;
 using IronBarCode;
+using iText.Kernel.Geom;
+using iText.Kernel.Pdf;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using System.Drawing;
@@ -21,6 +23,8 @@ using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 using UglyToad.PdfPig;
+using UglyToad.PdfPig.Core;
+using UglyToad.PdfPig.Writer;
 using ZXing;
 
 namespace GITPolyByFabi198.Views
@@ -211,10 +215,6 @@ namespace GITPolyByFabi198.Views
                                 OrdenesCerradas.Add(new OrdenModel { Id = _idOrdenMain, Descripcion = "Orden Cerrada" });
                             }
                         });
-
-
-
-                        _idOrdenMain = null;
                     }
                     return;
                 }
@@ -508,7 +508,7 @@ namespace GITPolyByFabi198.Views
                                 var requestEscritura = _googleService.Service.Spreadsheets.Values.Update(body, _spreadsheetId, rangoEscritura);
                                 requestEscritura.ValueInputOption = SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
 
-                                await requestEscritura.ExecuteAsync();
+                                //await requestEscritura.ExecuteAsync();
 
                                 System.Diagnostics.Debug.WriteLine($"[Sheets] Columna D actualizada con éxito para la orden {_idOrdenMain} en la fila {numeroFilaEncontrada}");
                                 
@@ -523,6 +523,9 @@ namespace GITPolyByFabi198.Views
                         {
                             System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro.");
                         }
+
+                        string rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
+
                     }
                     else
                     {
@@ -540,15 +543,6 @@ namespace GITPolyByFabi198.Views
                     // 7. Restauramos el cursor normal pase lo que pase
                     this.Cursor = Cursors.Arrow;
                 }
-
-
-                /*
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
-                {
-                    FileName = _urlDescargaEtiqueta,
-                    UseShellExecute = true
-                });
-                */
             }
         }
 
@@ -604,45 +598,6 @@ namespace GITPolyByFabi198.Views
 
             // Si no encontró ningún QR en la etiqueta, devuelve null
             return null;
-            /*
-            // PdfPig abre el archivo directamente desde el disco de forma eficiente
-            using (PdfDocument document = PdfDocument.Open(rutaPdf))
-            {
-                UglyToad.PdfPig.Content.Page pagina = document.GetPage(1);
-                var imagenes = pagina.GetImages().ToList();
-
-                foreach (var pdfImagen in imagenes)
-                {
-                    try
-                    {
-                        byte[] bytesImagen = pdfImagen.RawMemory.ToArray();
-
-                        using (MemoryStream ms = new MemoryStream(bytesImagen))
-                        using (Bitmap bitmap = new Bitmap(ms))
-                        {
-
-                            var reader = new ZXing.BarcodeReader<Bitmap>(bmp => new ZXing.Windows.Compatibility.BitmapLuminanceSource(bmp))
-                            {
-                                AutoRotate = true,
-                                Options = new ZXing.Common.DecodingOptions
-                                {
-                                    PossibleFormats = new[] { ZXing.BarcodeFormat.QR_CODE },
-                                    TryHarder = true
-                                }
-                            };
-
-                            Result resultado = reader.Decode(bitmap);
-                            if (resultado != null) return resultado.Text;
-                        }
-                    }
-                    catch
-                    {
-                        // Saltea logos de ML o firmas digitales que no se puedan renderizar
-                    }
-                }
-            }
-            return null; // Si no encontró ningún QR
-            */
         }
 
         public string ConvertirJsonAlFormatoPistola(string jsonCrudoFromIron)
@@ -1063,124 +1018,6 @@ namespace GITPolyByFabi198.Views
             System.Diagnostics.Debug.WriteLine("Clasificación de categorías completada en segundo plano.");
         }
 
-        private async Task<bool> VerificarSiOrdenSigueAbiertaAsync(string idOrden)
-        {
-
-            string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
-
-            try
-            {
-
-                string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
-
-
-                if (string.IsNullOrEmpty(htmlContent) ||
-                    htmlContent.Contains("Bienvenidos a GIT") ||
-                    htmlContent.Contains("Lista de Ordenes de Venta"))
-                {
-
-                    return false;
-                }
-
-
-                HtmlDocument doc = new HtmlDocument();
-                doc.LoadHtml(htmlContent);
-
-
-                var nodoCerrado = doc.DocumentNode.SelectSingleNode("//td[contains(text(), 'Cerrado')]") ??
-                                  doc.DocumentNode.SelectSingleNode("//span[contains(text(), 'Cerrada')]");
-
-                if (nodoCerrado != null)
-                {
-                    return false;
-                }
-
-
-                var nodoProgreso = doc.DocumentNode.SelectSingleNode("//p[contains(text(), '0 lista(s) de empaque en progreso')]");
-                if (nodoProgreso != null)
-                {
-                    return false;
-                }
-
-
-                return true;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error al verificar estado de orden {idOrden}: {ex.Message}");
-
-
-                return false;
-            }
-        }
-
-        private async Task VerificarYActualizarListasLuegoDeAccion(string idOrdenProcesada)
-        {
-            bool sigueAbierta = await VerificarSiOrdenSigueAbiertaAsync(idOrdenProcesada);
-
-            if (!sigueAbierta)
-            {
-
-                var ordenCompleta = OrdenesAbiertas.FirstOrDefault(o => o.Id == idOrdenProcesada);
-
-                if (ordenCompleta != null)
-                {
-                    OrdenesAbiertas.Remove(ordenCompleta);
-                    OrdenesCerradas.Add(ordenCompleta);
-                }
-            }
-        }
-
-        private async Task<string> GenerarStringDeOrdenAsync(string idOrden)
-        {
-            try
-            {
-                // A) Traemos el HTML individual para sacar el artículo
-                string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
-                string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
-
-                HtmlDocument doc = new HtmlDocument();
-                doc.LoadHtml(htmlContent);
-
-                // Selector XPath para buscar el primer tr de la tabla "widget" (la de artículos)
-                // Tomamos la columna 1 que es la "Descripcion"
-                var nodoDescripcion = doc.DocumentNode.SelectSingleNode("//table[@id='widget']/tbody/tr[1]/td[@class='col_1' or @lang='NO_LOCALE'][2]");
-
-                // Si el XPath directo falla por estructura, buscamos el primer td hermano del Articulo ID
-                if (nodoDescripcion == null)
-                {
-                    nodoDescripcion = doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]/td[2]");
-                }
-
-                string descripcionArticulo = nodoDescripcion != null ? nodoDescripcion.InnerText.Trim() : "Sin descripción de artículo";
-
-                // B) Consultamos el feeder_documents para masticar el nombre de la etiqueta
-                string etiquetaFormateada = "Sin Etiqueta";
-                string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={idOrden}";
-                var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
-
-                string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
-                using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
-                {
-                    JsonElement root = jsonDoc.RootElement;
-                    if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
-                    {
-                        string namePdf = docs[0].GetProperty("name").GetString() ?? ""; // Ejemplo: "mercadoenvio_47085152576.pdf"
-                        etiquetaFormateada = FormatearNombreEtiqueta(namePdf);
-                    }
-                }
-
-                // C) Retornamos el hermoso String consolidado que querías
-                // Resultado: "1589334 - 2576 - Mouse Logitech Mx Master 3S..."
-                return $"{idOrden} - {etiquetaFormateada} - {descripcionArticulo}";
-            }
-            catch
-            {
-                // Si una orden individual falla (ej. se entregó justo en ese segundo), devolvemos un genérico
-                return $"{idOrden} - Error al raspar datos - Detalle no disponible";
-            }
-        }
-
 
         private string FormatearNombreEtiqueta(string namePdf)
         {
@@ -1222,6 +1059,69 @@ namespace GITPolyByFabi198.Views
                 if (index != -1) return href.Substring(index + 3);
             }
             return "000000";
+        }
+
+        public string RecortarEtiquetaTermica(string rutaPdfOriginal)
+        {
+
+            string rutaPdfRecortado = rutaPdfOriginal.Replace(".pdf", "_recortado.pdf");
+
+            try
+            {
+                // 1. Verificar si el archivo de origen realmente existe y tiene datos
+                if (!File.Exists(rutaPdfOriginal))
+                {
+                    throw new FileNotFoundException($"El archivo de origen no existe en la ruta: {System.IO.Path.GetFullPath(rutaPdfOriginal)}");
+                }
+                if (new FileInfo(rutaPdfOriginal).Length == 0)
+                {
+                    throw new InvalidDataException("El archivo PDF de origen está vacío (0 KB).");
+                }
+
+                // 2. Leer el archivo completo a memoria para evitar bloqueos del sistema operativo
+                byte[] sourceBytes = File.ReadAllBytes(rutaPdfOriginal);
+                byte[] outputBytes;
+
+                using (MemoryStream msReader = new MemoryStream(sourceBytes))
+                using (MemoryStream msWriter = new MemoryStream())
+                {
+                    using (PdfReader reader = new PdfReader(msReader))
+                    using (PdfWriter writer = new PdfWriter(msWriter))
+                    {
+                        using (iText.Kernel.Pdf.PdfDocument pdfDoc = new iText.Kernel.Pdf.PdfDocument(reader, writer))
+                        {
+                            int totalPages = pdfDoc.GetNumberOfPages();
+                            iText.Kernel.Geom.Rectangle rect = new iText.Kernel.Geom.Rectangle(0, 0, 108, 220);
+
+                            for (int i = 1; i <= totalPages; i++)
+                            {
+                                PdfPage page = pdfDoc.GetPage(i);
+                                page.SetCropBox(rect);
+                                page.SetMediaBox(rect);
+                            }
+
+                            pdfDoc.Close(); // Fuerza la escritura en el MemoryStream
+                        }
+                    }
+                    outputBytes = msWriter.ToArray();
+                }
+
+                // 3. Escribir físicamente el resultado en el disco de un solo golpe
+                File.WriteAllBytes(rutaPdfRecortado, outputBytes);
+
+                Console.WriteLine($"¡Éxito! Archivo creado. Tamaño: {new FileInfo(rutaPdfRecortado).Length} bytes.");
+            }
+            catch (Exception ex)
+            {
+                // Esto detendrá la ejecución y te dirá exactamente qué está fallando en la consola
+                Console.WriteLine("--- ERROR CRÍTICO DETECTADO ---");
+                Console.WriteLine(ex.ToString());
+                throw;
+            }
+
+
+            System.Diagnostics.Debug.WriteLine($"[Crop Duro] PDF re-dimensionado a {108}x{220}mm: {rutaPdfRecortado}");
+            return rutaPdfRecortado;
         }
 
         private string ObtenerIdTiendaSeleccionada()
