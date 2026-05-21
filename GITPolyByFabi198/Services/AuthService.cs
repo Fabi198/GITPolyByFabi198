@@ -172,5 +172,10 @@ namespace GITPolyByFabi198.Services
 
             return todasLasOrdenes;
         }
+
+        public HttpClient GetHttpClient()
+        {
+            return _httpClient;
+        }
     }
 }

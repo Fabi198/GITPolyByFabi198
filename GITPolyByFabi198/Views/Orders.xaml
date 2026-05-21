@@ -20,6 +20,7 @@
                     <ComboBoxItem Content="Shira" Tag="277" IsSelected="False" Foreground="Black"/>
                     <ComboBoxItem Content="Shopify" Tag="279" IsSelected="False" Foreground="Black"/>
                     <ComboBoxItem Content="FLEX" Tag="999" IsSelected="False" Foreground="Black"/>
+                    <ComboBoxItem Content="FLEX Mañana" Tag="998" IsSelected="False" Foreground="Black"/>
                 </ComboBox>
                 <Button Width="30" Height="30" 
                         Background="Transparent"

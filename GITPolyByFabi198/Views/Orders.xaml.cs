@@ -1,24 +1,27 @@
-﻿using GITPolyByFabi198.Moldes;
+﻿using Docnet.Core;
+using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
+using Google.Apis.Auth.OAuth2;
+using Google.Apis.Services;
+using Google.Apis.Sheets.v4;
+using Google.Apis.Sheets.v4.Data;
 using HtmlAgilityPack;
-using System;
-using System.Collections.Generic;
+using IronBarCode;
+using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
-using System.Linq;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.IO;
 using System.Net;
-using System.Text;
+using System.Runtime.InteropServices;
 using System.Text.Json;
-using System.Threading.Tasks;
+using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
-using System.IO;
-using System.Collections.Concurrent;
+using System.Windows.Threading;
+using UglyToad.PdfPig;
+using ZXing;
 
 namespace GITPolyByFabi198.Views
 {
@@ -29,11 +32,16 @@ namespace GITPolyByFabi198.Views
     {
 
         private readonly AuthService _authService;
+        private readonly GoogleService _googleService = GoogleService.Instance;
         private string _urlDescargaEtiqueta = string.Empty;
         private bool _webViewInicializado = false;
         private string _idOrdenMain = "";
         private bool _descargadorCorriendo = false;
         private string _urlOrdenOriginal = null;
+        private string _nombreEtiMain = "";
+        private string _nombrePestanaFlex = "";
+        private string _spreadsheetId = "1selrkU2goUZMMNvQvptRGogtxlDzYDxESmhbaOUgboU";
+        private DispatcherTimer _timerFlexEnVivo;
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
         private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
@@ -71,6 +79,10 @@ namespace GITPolyByFabi198.Views
             LstMiscelaneous.ItemsSource = CatMiscelaneous;
             LstGabinetes.ItemsSource = CatGabinetes;
             LstMicros.ItemsSource = CatMicros;
+
+            _timerFlexEnVivo = new DispatcherTimer();
+            _timerFlexEnVivo.Interval = TimeSpan.FromSeconds(15);
+            _timerFlexEnVivo.Tick += TimerFlexEnVivo_Tick;
         }
 
         private async void Orders_Loaded(object sender, RoutedEventArgs e)
@@ -152,7 +164,7 @@ namespace GITPolyByFabi198.Views
                     }
                 }
 
-                
+
                 if (!urlActual.Contains("login") && !urlActual.Contains("auth") && _urlOrdenOriginal != null)
                 {
                     // Verificamos que no estemos ya en la orden para evitar bucles
@@ -393,7 +405,19 @@ namespace GITPolyByFabi198.Views
                             _urlDescargaEtiqueta = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/" + aTag.GetAttributeValue("href", "");
 
 
-                            BtnEtiqueta.Content = nombrePdf;
+                            Match match = Regex.Match(nombrePdf, @"\d+");
+
+                            if (match.Success)
+                            {
+                                // Si encontró los números, el contenido del botón será solo "47110565923"
+                                BtnEtiqueta.Content = match.Value;
+                            }
+                            else
+                            {
+                                // Por si las moscas el archivo no llega a tener números, le dejamos el nombre original limpio sin la extensión
+                                BtnEtiqueta.Content = System.IO.Path.GetFileNameWithoutExtension(nombrePdf);
+                            }
+                            _nombreEtiMain = BtnEtiqueta.Content.ToString();
                             BtnEtiqueta.Visibility = Visibility.Visible;
                         }
                     }
@@ -409,16 +433,253 @@ namespace GITPolyByFabi198.Views
             }
         }
 
-        private void BtnEtiqueta_Click(object sender, RoutedEventArgs e)
+        private async void BtnEtiqueta_Click(object sender, RoutedEventArgs e)
         {
             if (!string.IsNullOrEmpty(_urlDescargaEtiqueta))
             {
 
+                try
+                {
+
+
+                    // 3. Armamos la ruta automática a la carpeta "Descargas" del Windows actual
+                    string carpetaDescargas = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                    string rutaCompletaPdf = System.IO.Path.Combine(carpetaDescargas, $"mercadoenvios_{_nombreEtiMain}.pdf");
+
+                    // 4. Descargamos el PDF en silencio usando la URL original que ya tenías
+                    bool descargaExitosa = await DescargarYGuardarPdfDesdeUrlAsync(_urlDescargaEtiqueta, rutaCompletaPdf);
+
+                    if (descargaExitosa)
+                    {
+                        // 5. Examinamos el archivo físico para extraer el código QR oculto
+                        string textoQr = ExtraerTextoDelQrDesdeArchivoFisico(rutaCompletaPdf);
+
+                        if (!string.IsNullOrEmpty(textoQr))
+                        {
+                            // 6. ¡Éxito! Guardamos el QR en tu modelo o variable para los siguientes procesos
+                            System.Diagnostics.Debug.WriteLine($"QR Extraído con éxito: {textoQr}");
+
+                            // Escribirlo en la planilla de FLEX
+                            try
+                            {
+                                // 1. Primero leemos toda la columna C usando el Service del Singleton
+                                // Usamos el parámetro 'nombrePestana' que entra al método
+                                string rangoLectura = $"'{_nombrePestanaFlex}'!C:C";
+
+                                // 🌟 CAMBIO CLAVE: Usamos 'Service' (con mayúscula), que es la propiedad de nuestra clase
+                                var requestLectura = _googleService.Service.Spreadsheets.Values.Get(_spreadsheetId, rangoLectura);
+                                var responseLectura = await requestLectura.ExecuteAsync();
+                                var filas = responseLectura.Values;
+
+                                int numeroFilaEncontrada = -1;
+
+                                // 2. Buscamos el ID de la orden en las filas devueltas
+                                for (int i = 0; i < filas.Count; i++)
+                                {
+                                    if (filas[i].Count > 0 && filas[i][0]?.ToString().Trim() == _idOrdenMain.Trim())
+                                    {
+                                        // Las filas en los rangos de Google Sheets son base 1, por eso sumamos 1 al índice de C#
+                                        numeroFilaEncontrada = i + 1;
+                                        break;
+                                    }
+                                }
+
+                                // Si no encontramos el número de orden en la columna C, salimos
+                                if (numeroFilaEncontrada == -1)
+                                {
+                                    System.Diagnostics.Debug.WriteLine($"[Sheets] No se encontró el ID {_idOrdenMain} en la columna C.");
+                                }
+
+                                // 3. Ya sabemos la fila exacta. Ahora preparamos la escritura en la columna D de esa fila
+                                string rangoEscritura = $"'{_nombrePestanaFlex}'!D{numeroFilaEncontrada}";
+
+                                var listaValores = new List<IList<object>>
+                                {
+                                    new List<object> { textoQr } // El texto extraído del QR va acá
+                                };
+
+                                ValueRange body = new ValueRange
+                                {
+                                    Values = listaValores
+                                };
+
+                                // 4. Mandamos el Update a Google Sheets usando el Service del Singleton
+                                // 🌟 CAMBIO CLAVE: Nuevamente apuntamos a 'Service'
+                                var requestEscritura = _googleService.Service.Spreadsheets.Values.Update(body, _spreadsheetId, rangoEscritura);
+                                requestEscritura.ValueInputOption = SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
+
+                                await requestEscritura.ExecuteAsync();
+
+                                System.Diagnostics.Debug.WriteLine($"[Sheets] Columna D actualizada con éxito para la orden {_idOrdenMain} en la fila {numeroFilaEncontrada}");
+                                
+                            }
+                            catch (Exception ex)
+                            {
+                                System.Diagnostics.Debug.WriteLine($"Error al escribir QR en Sheets: {ex.Message}");
+                                
+                            }
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro.");
+                        }
+                    }
+                    else
+                    {
+                        MessageBox.Show("No se pudo descargar la etiqueta. Revisá la conexión a internet.",
+                                        "Error de Descarga", MessageBoxButton.OK, MessageBoxImage.Error);
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Ocurrió un error al procesar la etiqueta: {ex.Message}",
+                                    "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                finally
+                {
+                    // 7. Restauramos el cursor normal pase lo que pase
+                    this.Cursor = Cursors.Arrow;
+                }
+
+
+                /*
                 System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
                 {
                     FileName = _urlDescargaEtiqueta,
                     UseShellExecute = true
                 });
+                */
+            }
+        }
+
+        private async Task<bool> DescargarYGuardarPdfDesdeUrlAsync(string url, string rutaGuardado)
+        {
+            try
+            {
+                // Al usar el _httpClient de esta clase, viaja con la cookie "session_id" adjunta
+                var client = _authService.GetHttpClient();
+                byte[] pdfBytes = await client.GetByteArrayAsync(_urlDescargaEtiqueta);
+                await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
+
+                // Escribe el archivo físicamente en la carpeta elegida
+                await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error al descargar PDF con sesión: {ex.Message}");
+                return false;
+            }
+        }
+
+        public string ExtraerTextoDelQrDesdeArchivoFisico(string rutaPdf)
+        {
+
+            try
+            {
+                // 1. Usamos el lector de PDFs que instalaste por NuGet
+                // (Si te sigue marcando error abajo, probá cambiar 'PdfBarcodeReader' por 'BarcodeReader')
+                var pdfDocument = BarcodeReader.ReadPdf(rutaPdf);
+
+                if (pdfDocument == null) return null;
+
+                // 2. Iteramos sobre todos los códigos encontrados en el archivo
+                foreach (var barcode in pdfDocument)
+                {
+                    // 3. Filtramos para que solo devuelva si es un código QR
+                    // Nota: Si 'BarcodeWriter' te da error, podés usar: barcode.BarcodeType.ToString().Contains("QR")
+                    if (barcode.BarcodeType == BarcodeEncoding.QRCode)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[Lector exitoso] Contenido del QR: {barcode.Text}");
+
+                        // Cortamos el método acá y devolvemos el string original de Mercado Libre
+                        return ConvertirJsonAlFormatoPistola(barcode.Text);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Error PdfBarcodeReader] Falló la lectura: {ex.Message}");
+            }
+
+            // Si no encontró ningún QR en la etiqueta, devuelve null
+            return null;
+            /*
+            // PdfPig abre el archivo directamente desde el disco de forma eficiente
+            using (PdfDocument document = PdfDocument.Open(rutaPdf))
+            {
+                UglyToad.PdfPig.Content.Page pagina = document.GetPage(1);
+                var imagenes = pagina.GetImages().ToList();
+
+                foreach (var pdfImagen in imagenes)
+                {
+                    try
+                    {
+                        byte[] bytesImagen = pdfImagen.RawMemory.ToArray();
+
+                        using (MemoryStream ms = new MemoryStream(bytesImagen))
+                        using (Bitmap bitmap = new Bitmap(ms))
+                        {
+
+                            var reader = new ZXing.BarcodeReader<Bitmap>(bmp => new ZXing.Windows.Compatibility.BitmapLuminanceSource(bmp))
+                            {
+                                AutoRotate = true,
+                                Options = new ZXing.Common.DecodingOptions
+                                {
+                                    PossibleFormats = new[] { ZXing.BarcodeFormat.QR_CODE },
+                                    TryHarder = true
+                                }
+                            };
+
+                            Result resultado = reader.Decode(bitmap);
+                            if (resultado != null) return resultado.Text;
+                        }
+                    }
+                    catch
+                    {
+                        // Saltea logos de ML o firmas digitales que no se puedan renderizar
+                    }
+                }
+            }
+            return null; // Si no encontró ningún QR
+            */
+        }
+
+        public string ConvertirJsonAlFormatoPistola(string jsonCrudoFromIron)
+        {
+            try
+            {
+                // Parsea el JSON que te devolvió el IronBarCode
+                using (JsonDocument doc = JsonDocument.Parse(jsonCrudoFromIron))
+                {
+                    JsonElement root = doc.RootElement;
+
+                    // Extraemos cada uno de los 4 campos clave del QR
+                    string id = root.GetProperty("id").GetString();
+
+                    // Ojo: sender_id a veces viene como número en el JSON, usamos GetRawText por las dudas
+                    string senderId = root.GetProperty("sender_id").GetRawText();
+
+                    string hashCode = root.GetProperty("hash_code").GetString();
+                    string securityDigit = root.GetProperty("security_digit").GetString();
+
+                    // 🌟 LA MAGIA: Armamos el string deformado calcando el comportamiento de la pistola:
+                    // Reemplazamos los { } por [ ], las comillas por [ ], y los dos puntos por Ñ
+                    string resultadoDeformado = $"id[Ñ[{id}[,[sender?id[Ñ{senderId},[hash?code[Ñ[{hashCode}[,[security?digit[Ñ[{securityDigit}[[*";
+
+                    // Un último detalle: la pistola a veces cambia barras '/' por signos de exclamación o cosas raras.
+                    // Si notás que el hash_code de la pistola tiene caracteres raros, se pueden reemplazar acá.
+                    // Por lo que me mostraste, cambia las barras '/' por '¡' y los '=' por '¿'. Lo dejamos configurado:
+                    resultadoDeformado = resultadoDeformado.Replace("/", "¡").Replace("=", "¿");
+
+                    return resultadoDeformado;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error al deformar el JSON: {ex.Message}");
+                // Si algo falla, devolvemos el original para no perder el dato
+                return jsonCrudoFromIron;
             }
         }
 
@@ -427,16 +688,162 @@ namespace GITPolyByFabi198.Views
             string idTienda = ObtenerIdTiendaSeleccionada();
             if (string.IsNullOrEmpty(idTienda)) return;
 
-            // Bloqueo rápido de interfaz solo para la primera consulta masiva
-            this.Cursor = Cursors.Wait;
-            await Task.Delay(2000);
-            this.Cursor = Cursors.Arrow;
-            OrdenesAbiertas.Clear();
-            _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
+            _timerFlexEnVivo.Stop();
 
-            _ = Tarea1_DescargarYAgregarPaginasAsync(idTienda);
-            _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+            if (idTienda == "999" || idTienda == "998")
+            {
+                this.Cursor = Cursors.Wait;
+                await Task.Delay(2000);
+                this.Cursor = Cursors.Arrow;
 
+                OrdenesAbiertas.Clear();
+                _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
+
+                try
+                {
+                    // 4. Llamamos a la API de Google Sheets
+                    List<string> idsFlex = await ObtenerOrdenesFlexAbiertasAsync(idTienda);
+
+                    if (idsFlex.Count > 0)
+                    {
+                        foreach (string id in idsFlex)
+                        {
+                            // PASO A: Creamos el objeto visual en la lista de la interfaz 
+                            // Usá el mismo modelo y propiedades que use tu Tarea1 tradicional
+                            App.Current.Dispatcher.Invoke(() =>
+                            {
+                                OrdenesAbiertas.Add(new OrdenModel { Id = id });
+                            });
+
+                            // PASO B: Lo metemos en la cola para que la Tarea 2 sepa que tiene que procesarlo
+                            _colaIdsParaEnriquecer.Enqueue(id);
+                        }
+
+                        // 5. Disparamos la Tarea 2 de siempre para que empiece a rellenar los datos en caliente
+                        _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+
+                        _timerFlexEnVivo.Start();
+                    }
+                }
+                catch (Exception ex)
+                {
+                    MessageBox.Show($"Error al conectar con Google Sheets: {ex.Message}",
+                                    "Error de Conexión", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+
+            }
+            else
+            {
+
+                _timerFlexEnVivo.Stop();
+
+                // Bloqueo rápido de interfaz solo para la primera consulta masiva
+                this.Cursor = Cursors.Wait;
+                await Task.Delay(2000);
+                this.Cursor = Cursors.Arrow;
+                OrdenesAbiertas.Clear();
+                _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
+
+                _ = Tarea1_DescargarYAgregarPaginasAsync(idTienda);
+                _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+
+            }
+        }
+
+        public async Task<List<string>> ObtenerOrdenesFlexAbiertasAsync(string idTienda)
+        {
+            List<string> idsAbiertas = new List<string>();
+
+            // 2. Obtener la fecha del día en formato dd/mm para la pestaña
+            string nombrePestana = ""; // Ejemplo: "19/05"
+
+
+            switch (idTienda)
+            {
+                case "999":
+                    nombrePestana = DateTime.Now.ToString("dd/MM");
+                    _nombrePestanaFlex = nombrePestana;
+                    break;
+                case "998":
+                    nombrePestana = DateTime.Now.AddDays(1).ToString("dd/MM");
+                    _nombrePestanaFlex = nombrePestana;
+                    break;
+                default:
+                    throw new Exception("ID de tienda no reconocido para formato de pestaña.");
+            }
+
+
+            // 3. Definimos el rango: vamos a leer las columnas C y D (desde la fila 2 para saltar cabeceras)
+            // El rango quedará mapeado dinámicamente como: "19/05!C2:D"
+            string rango = $"'{nombrePestana}'!C2:D";
+
+            
+
+            try
+            {
+                // 6. Hacer la petición de lectura a la API
+                var request = _googleService.Service.Spreadsheets.Values.Get(_spreadsheetId, rango);
+                var response = await request.ExecuteAsync();
+                IList<IList<object>> valores = response.Values;
+
+                if (valores != null && valores.Count > 0)
+                {
+                    foreach (var fila in valores)
+                    {
+                        // Verificamos que la columna C tenga datos (ID de orden)
+                        if (fila.Count > 0 && fila[0] != null && !string.IsNullOrWhiteSpace(fila[0].ToString()))
+                        {
+                            string idOrden = fila[0].ToString().Trim();
+
+                            // Si la fila tiene menos de 2 elementos, significa que la columna D está totalmente vacía
+                            // O si tiene el elemento pero está en blanco.
+                            bool columnaD_Vacia = (fila.Count < 2 || fila[1] == null || string.IsNullOrWhiteSpace(fila[1].ToString()));
+
+                            if (columnaD_Vacia)
+                            {
+                                idsAbiertas.Add(idOrden);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Google.GoogleApiException ex)
+            {
+                // Google nos devolvió un error específico de su API
+                System.Diagnostics.Debug.WriteLine($"[Google API Error]: {ex.Message}");
+
+                string motivoReal = "";
+
+                switch (ex.HttpStatusCode)
+                {
+                    case System.Net.HttpStatusCode.NotFound:
+                        motivoReal = "ERROR 404: No se encontró el archivo de Sheets. Revisá que el 'spreadsheetId' sea el correcto.";
+                        break;
+
+                    case System.Net.HttpStatusCode.Forbidden:
+                        motivoReal = "ERROR 403: Acceso Denegado. Asegurate de haber compartido la planilla con el mail largo de la cuenta de servicio como Editor.";
+                        break;
+
+                    case System.Net.HttpStatusCode.BadRequest:
+                        // El 99% de las veces que la pestaña no existe, Google tira un 400 (Bad Request)
+                        motivoReal = $"ERROR 400: Petición incorrecta. Es muy probable que la pestaña '{nombrePestana}' NO exista en el documento, o el rango 'C2:D' esté mal formateado.\nDetalle de Google: {ex.Error.Message}";
+                        break;
+
+                    default:
+                        motivoReal = $"Error de Google (HTTP {ex.HttpStatusCode}): {ex.Error?.Message ?? ex.Message}";
+                        break;
+                }
+
+                throw new Exception($"Fallo en la comunicación con Flex Sheets.\n\n{motivoReal}", ex);
+            }
+            catch (Exception ex)
+            {
+                // Este catch atrapa errores internos de C# (ej: si se rompe algo al procesar las filas)
+                System.Diagnostics.Debug.WriteLine($"[C# Internal Error]: {ex.Message}");
+                throw new Exception($"Error interno en la aplicación al procesar los datos de Flex: {ex.Message}", ex);
+            }
+
+            return idsAbiertas;
         }
 
         private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId)
@@ -1050,6 +1457,63 @@ namespace GITPolyByFabi198.Views
                 string tipoFiltro = esBusquedaPorEtiqueta ? "últimos 4 dígitos de etiqueta" : "ID de orden";
                 MessageBox.Show($"No se encontró ninguna orden (Abierta o Cerrada) que coincida con el {tipoFiltro}: '{criterio}'",
                                 "Búsqueda sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+        }
+
+        private async void TimerFlexEnVivo_Tick(object sender, EventArgs e)
+        {
+            // Detenemos el timer momentáneamente para que, si la consulta tarda un poquito,
+            // no se dispare otra consulta encima de la anterior.
+            _timerFlexEnVivo.Stop();
+
+            string idTienda = ObtenerIdTiendaSeleccionada();
+
+            // Doble check de seguridad: Solo actuamos si sigue seleccionado Flex
+            if (idTienda == "999" || idTienda == "998")
+            {
+                int diasDescalce = (idTienda == "998") ? 1 : 0;
+
+                try
+                {
+                    // Consultamos la planilla de Google
+                    List<string> idsPlanilla = await ObtenerOrdenesFlexAbiertasAsync(idTienda);
+
+                    foreach (string id in idsPlanilla)
+                    {
+                        // 💡 LA CLAVE: Verificamos si este ID ya existe en nuestra colección de la pantalla.
+                        // Reemplazá 'o.Id' por la propiedad real de tu modelo si cambia.
+                        bool yaEstaCargada = OrdenesAbiertas.Any(o => o.Id == id);
+
+                        if (!yaEstaCargada)
+                        {
+                            // 1. Lo agregamos visualmente a la pantalla del operario en tiempo real
+                            App.Current.Dispatcher.Invoke(() =>
+                            {
+                                OrdenesAbiertas.Add(new OrdenModel { Id = id });
+                            });
+
+                            // 2. Lo metemos a la cola para que Tarea2 lo enriquezca con los datos de la BD
+                            _colaIdsParaEnriquecer.Enqueue(id);
+                        }
+                    }
+
+                    // Si se agregaron órdenes nuevas a la cola y Tarea2 no está corriendo, podrías reactivarla.
+                    // (Esto depende de cómo controle tu Tarea2 el fin de la cola).
+
+                    _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+                }
+                catch (Exception ex)
+                {
+                    // En el timer no clavamos un MessageBox molesto porque interrumpiría al operario.
+                    // Simplemente lo registramos en la consola de depuración.
+                    System.Diagnostics.Debug.WriteLine($"[Timer Flex] Error en vivo: {ex.Message}");
+                }
+            }
+
+            // Volvemos a encender el reloj para la próxima vuelta
+            if (idTienda == "999" || idTienda == "998")
+            {
+                _timerFlexEnVivo.Start();
             }
         }
 
