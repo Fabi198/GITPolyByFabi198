@@ -6,6 +6,9 @@
         xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         mc:Ignorable="d"
         Title="Orders" Height="450" Width="800">
+        <Window.Resources>
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        </Window.Resources>
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -109,13 +112,13 @@
                     </ScrollViewer>
                 </Border>
 
-                <StackPanel Name="PanelProgresoCarga" Grid.Row="1" Margin="0,8,0,0" Visibility="Collapsed">
+                <StackPanel Name="PanelProgresoCarga" Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding MostrarProgressBar, Converter={StaticResource BoolToVis}}">
                     <Grid Margin="0,0,0,4">
                         <TextBlock Text="Poblando órdenes abiertas..." 
                        Foreground="#333333" FontSize="11" FontWeight="SemiBold" 
                        HorizontalAlignment="Left"/>
 
-                        <TextBlock Name="TxtEstadoCarga" Text="Iniciando motor..." 
+                        <TextBlock Name="TxtEstadoCarga" Text="{Binding TxtEstadoCarga}" 
                        Foreground="#666666" FontSize="11" 
                        HorizontalAlignment="Right"/>
                     </Grid>

@@ -122,5 +122,96 @@ namespace GITPolyByFabi198.Services
             }
         }
 
+
+        public string NombrePestana(string idTienda)
+        {
+            string nombrePestana = "";
+
+            switch (idTienda)
+            {
+                case "999":
+                    nombrePestana = DateTime.Now.ToString("dd/MM");
+                    break;
+                case "998":
+                    nombrePestana = DateTime.Now.AddDays(1).ToString("dd/MM");
+                    break;
+                default:
+                    throw new Exception("ID de tienda no reconocido para formato de pestaña.");
+            }
+
+            return nombrePestana;
+        }
+
+
+        public async Task<List<string>> ObtenerOrdenesAbiertas(string idTienda)
+        {
+            List<string> idsAbiertas = new List<string>();
+
+            string rango = $"'{NombrePestana(idTienda)}'!C2:D";
+
+            try
+            {
+                
+                var request = this.Service.Spreadsheets.Values.Get(_spreadSheetId, rango);
+                var response = await request.ExecuteAsync();
+                IList<IList<object>> valores = response.Values;
+
+                if (valores != null && valores.Count > 0)
+                {
+                    foreach (var fila in valores)
+                    {
+                        
+                        if (fila.Count > 0 && fila[0] != null && !string.IsNullOrWhiteSpace(fila[0].ToString()))
+                        {
+                            string idOrden = fila[0].ToString().Trim();
+
+                            bool columnaD_Vacia = (fila.Count < 2 || fila[1] == null || string.IsNullOrWhiteSpace(fila[1].ToString()));
+
+                            if (columnaD_Vacia)
+                            {
+                                idsAbiertas.Add(idOrden);
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Google.GoogleApiException ex)
+            {
+                
+                System.Diagnostics.Debug.WriteLine($"[Google API Error]: {ex.Message}");
+
+                string motivoReal = "";
+
+                switch (ex.HttpStatusCode)
+                {
+                    case System.Net.HttpStatusCode.NotFound:
+                        motivoReal = "ERROR 404: No se encontró el archivo de Sheets. Revisá que el 'spreadsheetId' sea el correcto.";
+                        break;
+
+                    case System.Net.HttpStatusCode.Forbidden:
+                        motivoReal = "ERROR 403: Acceso Denegado. Asegurate de haber compartido la planilla con el mail largo de la cuenta de servicio como Editor.";
+                        break;
+
+                    case System.Net.HttpStatusCode.BadRequest:
+                        // El 99% de las veces que la pestaña no existe, Google tira un 400 (Bad Request)
+                        motivoReal = $"ERROR 400: Petición incorrecta. Es muy probable que la pestaña '{NombrePestana(idTienda)}' NO exista en el documento, o el rango 'C2:D' esté mal formateado.\nDetalle de Google: {ex.Error.Message}";
+                        break;
+
+                    default:
+                        motivoReal = $"Error de Google (HTTP {ex.HttpStatusCode}): {ex.Error?.Message ?? ex.Message}";
+                        break;
+                }
+
+                throw new Exception($"Fallo en la comunicación con Flex Sheets.\n\n{motivoReal}", ex);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[C# Internal Error]: {ex.Message}");
+                throw new Exception($"Error interno en la aplicación al procesar los datos de Flex: {ex.Message}", ex);
+            }
+
+            return idsAbiertas;
+        }
+
     }
 }

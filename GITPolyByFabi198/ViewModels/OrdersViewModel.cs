@@ -2,19 +2,22 @@
 using CommunityToolkit.Mvvm.Input;
 using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
+using HtmlAgilityPack;
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Text;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
+using System.Windows.Threading;
 
 namespace GITPolyByFabi198.ViewModels
 {
-    class OrdersViewModel: ObservableObject
+    partial class OrdersViewModel : ObservableObject
     {
 
         private readonly GoogleService _googleService = GoogleService.Instance;
@@ -23,6 +26,7 @@ namespace GITPolyByFabi198.ViewModels
         private readonly PrintService _printService = new PrintService();
         private readonly WebViewService _webviewService = new WebViewService();
         private readonly OrdersService _ordersService = new OrdersService();
+        private readonly DispatcherTimer _timerFlexEnVivo;
 
         private string _idOrdenMain;
         private string _urlOrdenOriginal;
@@ -52,11 +56,84 @@ namespace GITPolyByFabi198.ViewModels
         public bool _mostrarDetalles;
 
         [ObservableProperty]
+        public bool _mostrarProgressBar;
+
+        [ObservableProperty]
+        public string _txtEstadoCarga;
+
+        [ObservableProperty]
         private string _idTiendaSeleccionada = "";
-        private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
 
 
+        public ConcurrentQueue<string> ColaIdsParaEnriquecer { get; } = new ConcurrentQueue<string>();
 
+
+        public OrdersViewModel()
+        {
+
+            _timerFlexEnVivo = new DispatcherTimer();
+            _timerFlexEnVivo.Interval = TimeSpan.FromSeconds(15);
+            _timerFlexEnVivo.Tick += TimerFlexEnVivo_Tick;
+        }
+
+        public void IniciarMonitoreoFlex() => _timerFlexEnVivo.Start();
+        public void DetenerMonitoreoFlex() => _timerFlexEnVivo.Stop();
+
+        private async void TimerFlexEnVivo_Tick(object sender, EventArgs e)
+        {
+
+            // Detenemos el timer momentáneamente para que, si la consulta tarda un poquito,
+            // no se dispare otra consulta encima de la anterior.
+            _timerFlexEnVivo.Stop();
+
+
+            // Doble check de seguridad: Solo actuamos si sigue seleccionado Flex
+            if (_idTiendaSeleccionada == "999" || _idTiendaSeleccionada == "998")
+            {
+
+                try
+                {
+                    // Consultamos la planilla de Google
+                    List<string> idsPlanilla = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(_idTiendaSeleccionada);
+
+                    foreach (string id in idsPlanilla)
+                    {
+                        // 💡 LA CLAVE: Verificamos si este ID ya existe en nuestra colección de la pantalla.
+                        // Reemplazá 'o.Id' por la propiedad real de tu modelo si cambia.
+                        bool yaEstaCargada = OrdenesAbiertas.Any(o => o.Id == id);
+
+                        if (!yaEstaCargada)
+                        {
+                            // 1. Lo agregamos visualmente a la pantalla del operario en tiempo real
+                            App.Current.Dispatcher.Invoke(() =>
+                            {
+                                OrdenesAbiertas.Add(new OrdenModel { Id = id });
+                            });
+
+                            // 2. Lo metemos a la cola para que Tarea2 lo enriquezca con los datos de la BD
+                            ColaIdsParaEnriquecer.Enqueue(id);
+                        }
+                    }
+
+                    // Si se agregaron órdenes nuevas a la cola y Tarea2 no está corriendo, podrías reactivarla.
+                    // (Esto depende de cómo controle tu Tarea2 el fin de la cola).
+
+                    _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+                }
+                catch (Exception ex)
+                {
+                    // En el timer no clavamos un MessageBox molesto porque interrumpiría al operario.
+                    // Simplemente lo registramos en la consola de depuración.
+                    System.Diagnostics.Debug.WriteLine($"[Timer Flex] Error en vivo: {ex.Message}");
+                }
+            }
+
+            // Volvemos a encender el reloj para la próxima vuelta
+            if (_idTiendaSeleccionada == "999" || _idTiendaSeleccionada == "998")
+            {
+                _timerFlexEnVivo.Start();
+            }
+        }
 
         public void CerrarOrdenLocal(string idOrden)
         {
@@ -219,7 +296,7 @@ namespace GITPolyByFabi198.ViewModels
             }
         }
     
-    
+
         public async void BuscarOrdenesPorTienda()
         {
             if (string.IsNullOrEmpty(_idTiendaSeleccionada)) return;
@@ -230,29 +307,26 @@ namespace GITPolyByFabi198.ViewModels
             {
 
                 OrdenesAbiertas.Clear();
-                _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
 
                 try
                 {
                     
-                    List<string> idsFlex = await ObtenerOrdenesFlexAbiertasAsync(idTienda);
+                    List<string> idsFlex = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(_idTiendaSeleccionada);
 
                     if (idsFlex.Count > 0)
                     {
                         foreach (string id in idsFlex)
                         {
-                            // PASO A: Creamos el objeto visual en la lista de la interfaz 
-                            // Usá el mismo modelo y propiedades que use tu Tarea1 tradicional
+                            
                             App.Current.Dispatcher.Invoke(() =>
                             {
                                 OrdenesAbiertas.Add(new OrdenModel { Id = id });
                             });
 
-                            // PASO B: Lo metemos en la cola para que la Tarea 2 sepa que tiene que procesarlo
-                            _colaIdsParaEnriquecer.Enqueue(id);
+                            
+                            ColaIdsParaEnriquecer.Enqueue(id);
                         }
 
-                        // 5. Disparamos la Tarea 2 de siempre para que empiece a rellenar los datos en caliente
                         _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
                         _timerFlexEnVivo.Start();
@@ -272,16 +346,177 @@ namespace GITPolyByFabi198.ViewModels
 
                 
                 OrdenesAbiertas.Clear();
-                _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
 
-                _ = Tarea1_DescargarYAgregarPaginasAsync(idTienda);
+                _ = Tarea1_DescargarYAgregarPaginasAsync(_idTiendaSeleccionada);
                 _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
             }
         }
-    
-    
-    
-    
+
+
+        private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId)
+        {
+
+            _mostrarProgressBar = true;
+            _txtEstadoCarga = "Conectando con Gestión Resellers...";
+
+
+            string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
+            int paginaActual = 1;
+            bool hayMasPaginas = true;
+
+
+            while (hayMasPaginas)
+            {
+                _txtEstadoCarga = $"Escaneando página {paginaActual}... ({OrdenesAbiertas.Count} órdenes válidas)";
+
+                OrdersPerPageResult result = await _ordersService.ObtenerOrdenesOCASA(_idTiendaSeleccionada, paginaActual, urlFeeder, ColaIdsParaEnriquecer);
+
+
+                if (result.HayMasPaginas) { paginaActual++; }
+                hayMasPaginas = result.HayMasPaginas;
+
+                await Task.Delay(50);
+            }
+
+            _mostrarProgressBar = false;
+        }
+
+        private async Task Tarea2_EnriquecerDatosEnFlujoAsync()
+        {
+
+            while (!ColaIdsParaEnriquecer.IsEmpty)
+            {
+
+                if (ColaIdsParaEnriquecer.TryDequeue(out string id))
+                {
+                    try
+                    {
+
+                        string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={id}";
+                        string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
+
+                        HtmlDocument doc = new HtmlDocument();
+                        doc.LoadHtml(htmlContent);
+
+                        var nodosArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]/td[2]");
+
+                        string articuloScrapeado = "Sin descripción";
+
+                        if (nodosArticulos != null && nodosArticulos.Count > 0)
+                        {
+                            // Guardamos la descripción del primer ítem por si NO es una PC (comportamiento original)
+                            articuloScrapeado = System.Net.WebUtility.HtmlDecode(nodosArticulos[0].InnerText.Trim());
+
+                            // Banderas para el detector de PCs (necesitamos las 5 en true)
+                            bool tieneMother = false;
+                            bool tieneGabinete = false;
+                            bool tieneRam = false;
+                            bool tieneSolido = false;
+                            bool tieneMicro = false;
+
+                            // Recorremos TODOS los artículos de ESTA orden para buscar los componentes
+                            if (nodosArticulos.Count >= 5)
+                            {
+                                foreach (var nodo in nodosArticulos)
+                                {
+                                    string nombreArticulo = System.Net.WebUtility.HtmlDecode(nodo.InnerText.Trim()).ToLower();
+
+                                    if (nombreArticulo.Contains("mother") || nombreArticulo.Contains("placa madre")) tieneMother = true;
+                                    else if (nombreArticulo.Contains("gabinete") || nombreArticulo.Contains("kit gabinete")) tieneGabinete = true;
+                                    else if (nombreArticulo.Contains("memoria") || nombreArticulo.Contains("ram")) tieneRam = true;
+                                    else if (nombreArticulo.Contains("ssd") || nombreArticulo.Contains("solido") || nombreArticulo.Contains("sólido")) tieneSolido = true;
+                                    else if (nombreArticulo.Contains("intel") || nombreArticulo.Contains("amd") || nombreArticulo.Contains("microprocesador") || nombreArticulo.Contains("procesador")) tieneMicro = true;
+                                }
+                            }
+
+                            // ¡ALERTA DE PC!: Si están los 5 componentes presentes, forzamos la descripción a "PC"
+                            if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
+                            {
+                                articuloScrapeado = "PC";
+                            }
+                        }
+
+
+
+
+
+                        string etiquetaScrapeada = "Sin Etiqueta";
+                        string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={id}";
+                        var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
+
+                        string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
+                        using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+                        {
+                            JsonElement root = jsonDoc.RootElement;
+                            if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
+                            {
+                                string namePdf = docs[0].GetProperty("name").GetString() ?? "";
+                                etiquetaScrapeada = FormatearNombreEtiqueta(namePdf);
+                            }
+                        }
+
+
+                        var ordenAModificar = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
+                        if (ordenAModificar != null)
+                        {
+                            ordenAModificar.Descripcion = articuloScrapeado;
+                            ordenAModificar.Etiqueta = etiquetaScrapeada;
+                        }
+                    }
+                    catch
+                    {
+                        var ordenFallida = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
+                        if (ordenFallida != null)
+                        {
+                            ordenFallida.Etiqueta = "Error";
+                            ordenFallida.Descripcion = "Detalle no disponible";
+                        }
+                    }
+
+
+                    await Task.Delay(150);
+                }
+                else
+                {
+
+                    await Task.Delay(200);
+                }
+            }
+
+            var copiaAbiertas = OrdenesAbiertas.ToList();
+
+            await ClasificarYOrdenarTodoElBloqueAsync(copiaAbiertas);
+
+            System.Diagnostics.Debug.WriteLine("Clasificación de categorías completada en segundo plano.");
+        }
+
+        private string FormatearNombreEtiqueta(string namePdf)
+        {
+            if (string.IsNullOrEmpty(namePdf)) return "Sin Etiqueta";
+
+            string nombreSinExt = System.IO.Path.GetFileNameWithoutExtension(namePdf).ToLower(); // "mercadoenvio_47085152576"
+
+            // Regla 1: Si empieza con "mercadoenvios" o "mercadoenvio"
+            if (nombreSinExt.StartsWith("mercadoenvio"))
+            {
+                if (nombreSinExt.Length >= 4)
+                {
+                    return nombreSinExt.Substring(nombreSinExt.Length - 4); // Últimos 4 dígitos
+                }
+            }
+            // Regla 2: Si empieza con E o I
+            else if (nombreSinExt.StartsWith("e") || nombreSinExt.StartsWith("i"))
+            {
+                if (nombreSinExt.Length >= 4)
+                {
+                    // "E" + los últimos 4 dígitos
+                    return "E" + nombreSinExt.Substring(nombreSinExt.Length - 4);
+                }
+            }
+
+            return namePdf; // Contingencia: si no cumple ninguna regla, deja el nombre original
+        }
+
     }
 }
