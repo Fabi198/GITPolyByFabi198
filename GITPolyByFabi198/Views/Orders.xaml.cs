@@ -23,9 +23,10 @@ namespace GITPolyByFabi198.Views
    
     public partial class Orders : Window
     {
-
-        private readonly AuthService _authService;
+        private OrdersViewModel _viewModel => (OrdersViewModel)this.DataContext;
+        private readonly AuthService _authService = AuthService.Instance;
         private readonly GoogleService _googleService = GoogleService.Instance;
+        private readonly WebViewService _webViewService = WebViewService.Instance;
         private string _urlDescargaEtiqueta = string.Empty;
         private bool _webViewInicializado = false;
         private string _idOrdenMain = "";
@@ -37,46 +38,17 @@ namespace GITPolyByFabi198.Views
 
         private DispatcherTimer _timerFlexEnVivo;
         private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
-        public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMonitores { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatImpresoras { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatSolidos { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMemorias { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMousesTeclados { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatRigidos { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatSdsExternos { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatPcs { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMiscelaneous { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatGabinetes { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMicros { get; set; } = new ObservableCollection<OrdenModel>();
 
 
-        public Orders(AuthService authService)
+
+        public Orders()
         {
             InitializeComponent();
 
             this.DataContext = new OrdersViewModel();
 
-
-
-            _authService = authService;
-
             this.Loaded += Orders_Loaded;
 
-            LstAbiertas.ItemsSource = OrdenesAbiertas;
-            LstCerradas.ItemsSource = OrdenesCerradas;
-            LstMonitores.ItemsSource = CatMonitores;
-            LstImpresoras.ItemsSource = CatImpresoras;
-            LstSolidos.ItemsSource = CatSolidos;
-            LstMemorias.ItemsSource = CatMemorias;
-            LstMousesTeclados.ItemsSource = CatMousesTeclados;
-            LstRigidos.ItemsSource = CatRigidos;
-            LstSdsExternos.ItemsSource = CatSdsExternos;
-            LstPcs.ItemsSource = CatPcs;
-            LstMiscelaneous.ItemsSource = CatMiscelaneous;
-            LstGabinetes.ItemsSource = CatGabinetes;
-            LstMicros.ItemsSource = CatMicros;
 
             _timerFlexEnVivo = new DispatcherTimer();
             _timerFlexEnVivo.Interval = TimeSpan.FromSeconds(15);
@@ -90,17 +62,11 @@ namespace GITPolyByFabi198.Views
 
                 await WebPreview.EnsureCoreWebView2Async(null);
 
-
-                var cookies = _authService.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
-                string sessionIdValue = "";
-                foreach (Cookie c in cookies)
-                {
-                    if (c.Name == "session_id") { sessionIdValue = c.Value; break; }
-                }
+                var cookiesGIT = AuthService.Instance.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
+                string sessionIdValue = cookiesGIT["session_id"]?.Value;
 
                 if (!string.IsNullOrEmpty(sessionIdValue))
                 {
-
                     var cookieManager = WebPreview.CoreWebView2.CookieManager;
                     var chromiumCookie = cookieManager.CreateCookie("session_id", sessionIdValue, "git.gestionresellers.com.ar", "/");
                     cookieManager.AddOrUpdateCookie(chromiumCookie);
@@ -115,67 +81,19 @@ namespace GITPolyByFabi198.Views
 
             WebPreview.SourceChanged += async (s, args) =>
             {
-                string urlActual = WebPreview.Source.ToString();
-                System.Diagnostics.Debug.WriteLine($"[RADAR URL] Cambio de dirección detectado a: {urlActual}");
-
-                // Si la URL contiene la palabra login o auth, atacamos sin esperar a que termine de cargar
-                if (urlActual.Contains("login") || urlActual.Contains("auth") || urlActual.Contains("sign_in"))
+                await Task.Delay(200);
+                if (_webViewService.OnSourceChanged(WebPreview.Source.ToString(), _urlOrdenOriginal))
                 {
-                    System.Diagnostics.Debug.WriteLine("[RADAR URL] ¡PANTALLA DE LOGIN DETECTADA POR URL!");
-
-                    // Esperamos un pestañeo mínimo para que el HTML base exista en memoria
-                    await Task.Delay(200);
-
-                    if (App.PerfilActivo != null)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"[RADAR URL] Inyectando datos para: {App.PerfilActivo.Username}");
-
-                        string userSeguro = App.PerfilActivo.Username;
-                        string passSegura = App.PerfilActivo.Password;
-
-                        // Modificación clave en JS: Usamos un intervalo para asegurarnos de clavar los datos 
-                        // apenas los inputs aparezcan en el DOM del navegador
-                        string scriptInyeccionRapida = $@"
-                    (function() {{
-                        var intentos = 0;
-                        var inter = setInterval(function() {{
-                            var userInput = document.getElementById('user_name');
-                            var passInput = document.getElementById('password') || document.getElementById('user_password');
-                            var btnLogin = document.querySelector('input[name=""login""]');
-                            
-                            if (userInput && passInput) {{
-                                clearInterval(inter);
-                                userInput.value = '{userSeguro}';
-                                passInput.value = '{passSegura}';
-                                if (btnLogin) {{
-                                    btnLogin.click();
-                                }} else if (userInput.form) {{
-                                    userInput.form.submit();
-                                }}
-                            }}
-                            intentos++;
-                            if(intentos > 10) clearInterval(inter); // Aborta si pasa mucho tiempo
-                        }}, 100);
-                    }})();";
-
-                        await WebPreview.CoreWebView2.ExecuteScriptAsync(scriptInyeccionRapida);
-                    }
-                }
-
-
-                if (!urlActual.Contains("login") && !urlActual.Contains("auth") && _urlOrdenOriginal != null)
+                    await WebPreview.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.scriptInyeccionCompleta(App.PerfilActivo.Username, App.PerfilActivo.Password));
+                } else
                 {
-                    // Verificamos que no estemos ya en la orden para evitar bucles
-                    if (urlActual != _urlOrdenOriginal)
-                    {
-                        string urlDestino = _urlOrdenOriginal;
-                        _urlOrdenOriginal = null; // Limpiamos la memoria inmediatamente para evitar loops
+                    string urlDestino = _urlOrdenOriginal;
+                    if (string.IsNullOrWhiteSpace(urlDestino)) return;
 
-                        System.Diagnostics.Debug.WriteLine($"[TELETRANSPORTE] ¡Login superado! Redirigiendo a la orden original: {urlDestino}");
+                    if (!Uri.IsWellFormedUriString(urlDestino, UriKind.Absolute)) return;
 
-                        // Forzamos al WebView a saltar directo a la orden
-                        WebPreview.CoreWebView2.Navigate(urlDestino);
-                    }
+                    _urlOrdenOriginal = null;
+                    WebPreview.CoreWebView2.Navigate(urlDestino);
                 }
             };
 
@@ -190,153 +108,46 @@ namespace GITPolyByFabi198.Views
                 System.Diagnostics.Debug.WriteLine($"[RADAR LOGIN JS] Resultado de urlActual: {urlActual}");
 
 
-                if (urlActual.Contains("/sales_orders/so_check_out/so_check_out"))
-                {
-                    if (!string.IsNullOrEmpty(_idOrdenMain))
-                    {
-                        OrdenModel ordenProcesada = RemoverOrdenDeTodasLasCategorias(_idOrdenMain);
+                var resultado = WebViewService.Instance.OnNavigationCompleted(urlActual, _idOrdenMain);
 
-                        App.Current.Dispatcher.Invoke(() =>
-                        {
-                            if (ordenProcesada != null)
-                            {
-                                OrdenesAbiertas.Remove(ordenProcesada);
-                                OrdenesCerradas.Add(ordenProcesada);
-                            }
-                            else
-                            {
-                                // Contingencia por si por algún motivo no estaba en las categorías
-                                OrdenesCerradas.Add(new OrdenModel { Id = _idOrdenMain, Descripcion = "Orden Cerrada" });
-                            }
-                        });
-                    }
+
+                if (resultado.EsCheckOut)
+                {
+                    _viewModel.CerrarOrdenLocal(resultado.IdOrdenAIdCerrar);
                     return;
                 }
 
                 WebPreview.Focus();
-                if (WebPreview.CoreWebView2 != null)
-                {
-
-                    try
-                    {
-                        await WebPreview.CoreWebView2.ExecuteScriptAsync("if(document && document.body) document.body.focus();");
-                    }
-                    catch (Exception) { }
-                }
-
-
-                string scriptSimple = @"
-                        var cb = document.getElementById('auto_select');
-                        if (cb) {
-                            cb.checked = true; // Pasamos el IF de la función
-                            auto_select();      // Disparamos el motor nativo del laburo
-                        }
-                    ";
-
                 try
                 {
-                    await WebPreview.CoreWebView2.ExecuteScriptAsync(scriptSimple);
-
+                    await WebPreview.CoreWebView2.ExecuteScriptAsync("if(document && document.body) document.body.focus();");
+                    if (!string.IsNullOrEmpty(resultado.ScriptParaInyectar))
+                    {
+                        await WebPreview.CoreWebView2.ExecuteScriptAsync(resultado.ScriptParaInyectar);
+                    }
                 }
                 catch (Exception jsEx)
                 {
-                    System.Diagnostics.Debug.WriteLine($"Error al inyectar JS en el WebView2: {jsEx.Message}");
+                    System.Diagnostics.Debug.WriteLine($"Error de inyección: {jsEx.Message}");
                 }
 
             };
         }
 
 
-        private OrdenModel RemoverOrdenDeTodasLasCategorias(string idOrden)
-        {
-
-            var listasCategorias = new List<ObservableCollection<OrdenModel>> {
-                CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
-                CatMousesTeclados, CatRigidos, CatSdsExternos, CatPcs,
-                CatGabinetes, CatMicros, CatMiscelaneous
-            };
-
-            OrdenModel ordenEncontrada = null;
-
-
-            App.Current.Dispatcher.Invoke(() =>
-            {
-                foreach (var lista in listasCategorias)
-                {
-
-                    var item = lista.FirstOrDefault(o => o.Id == idOrden);
-                    if (item != null)
-                    {
-                        ordenEncontrada = item;
-                        lista.Remove(item);
-                        break;
-                    }
-                }
-            });
-
-            return ordenEncontrada;
-        }
-
-        private async Task ProcesarBusquedaDeOrdenAsync(string idOrden)
-        {
-            if (string.IsNullOrEmpty(idOrden) || !_webViewInicializado) return;
-
-            this.Cursor = Cursors.Wait;
-            await Task.Delay(1000);
-            this.Cursor = Cursors.Arrow;
-
-            try
-            {
-
-                _idOrdenMain = idOrden;
-
-
-                string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
-                string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
-
-                HtmlDocument doc = new HtmlDocument();
-                doc.LoadHtml(htmlContent);
-
-
-                TxtTituloOrden.Text = $"Despacho de la Orden de Venta ID {idOrden}";
-                TxtFechaOrden.Text = "Fecha: " + ExtractTdValue(doc, "Fecha");
-                TxtClienteOrden.Text = "Cliente: " + ExtractTdValue(doc, "Cliente");
-                TxtTransporteOrden.Text = "Transporte: " + ExtractTdValue(doc, "Transporte");
-                TxtNotasOrden.Text = "Notas: " + ExtractTdValue(doc, "Notas");
-                TxtNotasInternasOrden.Text = "Notas Internas:\n" + ExtractTdValue(doc, "Notas Internas");
-
-                await CargarEtiquetaOrdenAsync(idOrden);
-
-
-                OrderDetails.Visibility = Visibility.Visible;
-
-
-                var ajaxNode = doc.DocumentNode.SelectSingleNode("//a[contains(@href, '/checkout?id=')]");
-                if (ajaxNode != null)
-                {
-                    string urlAjaxCompleta = "https://git.gestionresellers.com.ar" + ajaxNode.GetAttributeValue("href", "");
-                    _urlOrdenOriginal = urlAjaxCompleta;
-                    WebPreview.CoreWebView2.Navigate(urlAjaxCompleta);
-                }
-                else
-                {
-
-                    WebPreview.CoreWebView2.Navigate(urlOrden);
-                }
-            }
-            catch (Exception ex)
-            {
-                MessageBox.Show($"Error al cargar la orden {idOrden}: {ex.Message}");
-            }
-        }
+        
 
         private async void LstCerradas_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
 
             if (LstCerradas.SelectedItem is OrdenModel ordenSeleccionada)
             {
+                this.Cursor = Cursors.Wait;
+                await Task.Delay(1000);
+                this.Cursor = Cursors.Arrow;
 
-                await ProcesarBusquedaDeOrdenAsync(ordenSeleccionada.Id);
+                SearchForOrderFromDifferentAccess(ordenSeleccionada.Id);
+
             }
         }
 
@@ -345,85 +156,46 @@ namespace GITPolyByFabi198.Views
 
             if (LstAbiertas.SelectedItem is OrdenModel ordenSeleccionada)
             {
+                this.Cursor = Cursors.Wait;
+                await Task.Delay(1000);
+                this.Cursor = Cursors.Arrow;
 
-                await ProcesarBusquedaDeOrdenAsync(ordenSeleccionada.Id);
+                SearchForOrderFromDifferentAccess(ordenSeleccionada.Id);
             }
         }
 
         private async void SearchOrderButton_Click(object sender, RoutedEventArgs e)
         {
+            this.Cursor = Cursors.Wait;
+            await Task.Delay(1000);
+            this.Cursor = Cursors.Arrow;
+
             string idOrden = OrderIdTextBox.Text.Trim();
-            await ProcesarBusquedaDeOrdenAsync(idOrden);
+            SearchForOrderFromDifferentAccess(idOrden);
 
         }
 
-        private string ExtractTdValue(HtmlDocument doc, string headerText)
+
+        private async void SearchForOrderFromDifferentAccess(string idOrden)
         {
-            var node = doc.DocumentNode.SelectSingleNode($"//th[text()='{headerText}']/following-sibling::td");
-            return node != null ? node.InnerText.Trim() : "";
-        }
+            OrdenDetails resultado = await _viewModel.BuscarOrden(idOrden, _webViewInicializado);
 
-        private async Task CargarEtiquetaOrdenAsync(string idOrden)
-        {
-            string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={idOrden}";
-
-
-            var formData = new Dictionary<string, string>
+            if (resultado != null)
             {
-                { "tg_paginate_documents_no", "1" },
-                { "_", "" }
-            };
+                _idOrdenMain = resultado.Id;
+                _viewModel._detallesActuales = resultado;
+                _viewModel._mostrarDetalles = true;
 
-            try
-            {
-
-                string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
-
-
-                using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+                
+                if (WebPreview.CoreWebView2 != null && !string.IsNullOrEmpty(resultado.UrlAjaxCompleta))
                 {
-                    JsonElement root = jsonDoc.RootElement;
-                    if (root.TryGetProperty("documents", out JsonElement documents) && documents.GetArrayLength() > 0)
-                    {
-                        JsonElement primerDoc = documents[0];
-                        string nombrePdf = primerDoc.GetProperty("name").GetString();
-                        string downloadHtml = primerDoc.GetProperty("download").GetString();
-
-
-                        HtmlDocument linkDoc = new HtmlDocument();
-                        linkDoc.LoadHtml(downloadHtml);
-                        var aTag = linkDoc.DocumentNode.SelectSingleNode("//a");
-
-                        if (aTag != null)
-                        {
-                            _urlDescargaEtiqueta = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/" + aTag.GetAttributeValue("href", "");
-
-
-                            Match match = Regex.Match(nombrePdf, @"\d+");
-
-                            if (match.Success)
-                            {
-                                // Si encontró los números, el contenido del botón será solo "47110565923"
-                                BtnEtiqueta.Content = match.Value;
-                            }
-                            else
-                            {
-                                // Por si las moscas el archivo no llega a tener números, le dejamos el nombre original limpio sin la extensión
-                                BtnEtiqueta.Content = System.IO.Path.GetFileNameWithoutExtension(nombrePdf);
-                            }
-                            _nombreEtiMain = BtnEtiqueta.Content.ToString();
-                            BtnEtiqueta.Visibility = Visibility.Visible;
-                        }
-                    }
-                    else
-                    {
-                        BtnEtiqueta.Visibility = Visibility.Collapsed;
-                    }
+                    
+                    WebPreview.CoreWebView2.Navigate(resultado.UrlAjaxCompleta);
                 }
             }
-            catch
+            else
             {
-                BtnEtiqueta.Visibility = Visibility.Collapsed;
+                MessageBox.Show("No se pudo procesar la orden o los servicios no están listos.");
             }
         }
 

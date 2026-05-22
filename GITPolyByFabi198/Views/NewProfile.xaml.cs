@@ -24,6 +24,7 @@ namespace GITPolyByFabi198.Views
     public partial class NewProfile : Window
     {
 
+        private readonly AuthService _authService = AuthService.Instance;
         public ObservableCollection<ProfileModel> Perfiles { get; set; }
 
         public NewProfile()
@@ -37,7 +38,6 @@ namespace GITPolyByFabi198.Views
             var boton = (Button)sender;
             boton.IsEnabled = false;
 
-            AuthService authService = new AuthService();
 
             try
             {
@@ -45,7 +45,7 @@ namespace GITPolyByFabi198.Views
                 string password = txtPassword.Password;
 
                 // Ejecuta el login apuntando a /login y chequea la cookie de sesión
-                bool loginExitoso = await authService.LoginAsync(usuario, password);
+                bool loginExitoso = await _authService.LoginAsync(usuario, password);
 
                 if (loginExitoso)
                 {

@@ -20,7 +20,7 @@ namespace GITPolyByFabi198
     /// </summary>
     public partial class MainWindow : Window
     {
-
+        private readonly AuthService _authService = AuthService.Instance;
         public ObservableCollection<ProfileModel> Perfiles { get; set; }
 
         public MainWindow()
@@ -38,7 +38,6 @@ namespace GITPolyByFabi198
         {
             if (sender is Button boton && boton.Tag is ProfileModel perfilSeleccionado)
             {
-                AuthService authService = new AuthService();
 
                 try
                 {
@@ -46,7 +45,7 @@ namespace GITPolyByFabi198
                     string password = perfilSeleccionado.Password;
 
                     // Ejecuta el login apuntando a /login y chequea la cookie de sesión
-                    bool loginExitoso = await authService.LoginAsync(usuario, password);
+                    bool loginExitoso = await _authService.LoginAsync(usuario, password);
 
                     if (loginExitoso)
                     {
@@ -54,7 +53,7 @@ namespace GITPolyByFabi198
                         App.PerfilActivo = perfilSeleccionado;
 
                         // Si tiene la cookie session_id, abre Orders y destruye el Login
-                        Orders ventanaOrders = new Orders(authService);
+                        Orders ventanaOrders = new Orders();
                         ventanaOrders.Show();
                         this.Close();
                     }

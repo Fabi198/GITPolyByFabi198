@@ -9,13 +9,23 @@ namespace GITPolyByFabi198.Services
 {
     public class AuthService
     {
-        private readonly HttpClient _httpClient;
-        private readonly HttpClientHandler _handler;
-        private readonly CookieContainer _cookieContainer;
+
+        private static readonly Lazy<AuthService> _instance =
+            new Lazy<AuthService>(() => new AuthService());
+
+        public static AuthService Instance => _instance.Value;
+
+        private HttpClient _httpClient;
+        private HttpClientHandler _handler;
+        private CookieContainer _cookieContainer;
         private readonly string _host = "git.gestionresellers.com.ar";
 
-        public AuthService()
+        private AuthService()
         {
+
+            InicializarEntorno();
+
+
             _cookieContainer = new CookieContainer();
 
             _handler = new HttpClientHandler
@@ -29,6 +39,13 @@ namespace GITPolyByFabi198.Services
             // Configuramos exactamente el mismo User-Agent de tu app de Android
             _httpClient.DefaultRequestHeaders.Clear();
             _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36");
+        }
+
+        public void InicializarEntorno()
+        {
+            _cookieContainer = new CookieContainer();
+            var handler = new HttpClientHandler { CookieContainer = _cookieContainer };
+            _httpClient = new HttpClient(handler);
         }
 
         public async Task<bool> LoginAsync(string username, string password)
@@ -104,11 +121,6 @@ namespace GITPolyByFabi198.Services
             return await response.Content.ReadAsStringAsync();
         }
 
-        public CookieContainer GetCookieContainer()
-        {
-            return _cookieContainer;
-        }
-
         public async Task<List<JsonElement>> DescargarTodasLasOrdenesAsync(string tiendaId)
         {
             string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
@@ -179,14 +191,6 @@ namespace GITPolyByFabi198.Services
         }
 
 
-        public string ObtenerSessionIdCookie()
-        {
-            var cookies = this.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
-            foreach (Cookie c in cookies)
-            {
-                if (c.Name == "session_id") return c.Value;
-            }
-            return string.Empty;
-        }
+        public CookieContainer GetCookieContainer() => _cookieContainer;
     }
 }

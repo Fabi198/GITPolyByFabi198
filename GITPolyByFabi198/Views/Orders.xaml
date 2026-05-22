@@ -73,7 +73,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <Expander Name="ExpCerradas" Header="Cerradas" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                                <ListBox x:Name="LstCerradas" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick">
+                                <ListBox x:Name="LstCerradas" ItemsSource="{Binding OrdenesCerradas}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Foreground" Value="Black"/>
@@ -90,7 +90,7 @@
                             </Expander>
 
                             <Expander Name="ExpAbiertas" Header="Abiertas" Foreground="Black" FontWeight="Bold" IsExpanded="True">
-                                <ListBox x:Name="LstAbiertas" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick">
+                                <ListBox x:Name="LstAbiertas" ItemsSource="{Binding OrdenesAbiertas}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Foreground" Value="Black"/>
@@ -149,7 +149,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <Expander Header="TVs y Monitores" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMonitores" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMonitores" ItemsSource="{Binding CatMonitores}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -166,7 +166,7 @@
                         </Expander>
 
                         <Expander Header="Impresoras" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstImpresoras" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstImpresoras" ItemsSource="{Binding CatImpresoras}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -183,7 +183,7 @@
                         </Expander>
 
                         <Expander Header="Gabinetes" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstGabinetes" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstGabinetes" ItemsSource="{Binding CatGabinetes}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -200,7 +200,7 @@
                         </Expander>
 
                         <Expander Header="Solidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstSolidos" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstSolidos" ItemsSource="{Binding CatSolidos}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -217,7 +217,7 @@
                         </Expander>
 
                         <Expander Header="Memorias" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMemorias" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMemorias" ItemsSource="{Binding CatMemorias}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -234,7 +234,7 @@
                         </Expander>
 
                         <Expander Header="Mouse y Teclados" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMousesTeclados" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMousesTeclados" ItemsSource="{Binding CatMousesTeclados}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -251,7 +251,7 @@
                         </Expander>
 
                         <Expander Header="Micros" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMicros" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMicros" ItemsSource="{Binding CatMicros}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -268,7 +268,7 @@
                         </Expander>
 
                         <Expander Header="Rigidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstRigidos" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstRigidos" ItemsSource="{Binding CatRigidos}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -285,7 +285,7 @@
                         </Expander>
 
                         <Expander Header="SDs y Externos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstSdsExternos" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstSdsExternos" ItemsSource="{Binding CatSdsExternos}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -302,7 +302,7 @@
                         </Expander>
 
                         <Expander Header="PCs" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstPcs" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstPcs" ItemsSource="{Binding CatPcs}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -319,7 +319,7 @@
                         </Expander>
 
                         <Expander Header="Miscelaneous" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMiscelaneous" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMiscelaneous" ItemsSource="{Binding CatMiscelaneous}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -338,7 +338,7 @@
                 </ScrollViewer>
             </Border>
 
-            <Border Name="OrderDetails" Visibility ="Collapsed" Grid.Column="2" BorderBrush="Black" BorderThickness="1.5" CornerRadius="8" Background="#E0E0E0" Margin="5,0,0,0" Padding="10">
+            <Border Name="OrderDetails" Visibility ="{Binding MostrarDetalles, Converter={StaticResource BoolToVis}}" Grid.Column="2" BorderBrush="Black" BorderThickness="1.5" CornerRadius="8" Background="#E0E0E0" Margin="5,0,0,0" Padding="10">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -352,15 +352,15 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0">
-                            <TextBlock x:Name="TxtTituloOrden" Text="Despacho de la orden ID ******" Foreground="Black" FontSize="14" FontWeight="Bold" Margin="0,2"/>
-                            <TextBlock x:Name="TxtFechaOrden" Text="Fecha ******" Foreground="Black" Margin="0,2"/>
-                            <TextBlock x:Name="TxtClienteOrden" Text="Cliente ******" Foreground="Black" Margin="0,2"/>
-                            <TextBlock x:Name="TxtTransporteOrden" Text="Transporte ******" Foreground="Black" Margin="0,2"/>
-                            <TextBlock x:Name="TxtNotasOrden" Text="Notas ******" Foreground="Black" Margin="0,2"/>
-                            <TextBlock x:Name="TxtNotasInternasOrden" Text="Notas Internas ******" Foreground="Black" Margin="0,2"/>
+                            <TextBlock x:Name="TxtTituloOrden" Text="{Binding DetallesActuales.Titulo}" Foreground="Black" FontSize="14" FontWeight="Bold" Margin="0,2"/>
+                            <TextBlock x:Name="TxtFechaOrden" Text="{Binding DetallesActuales.Fecha}" Foreground="Black" Margin="0,2"/>
+                            <TextBlock x:Name="TxtClienteOrden" Text="{Binding DetallesActuales.Cliente}" Foreground="Black" Margin="0,2"/>
+                            <TextBlock x:Name="TxtTransporteOrden" Text="{Binding DetallesActuales.Transporte}" Foreground="Black" Margin="0,2"/>
+                            <TextBlock x:Name="TxtNotasOrden" Text="{Binding DetallesActuales.Notas}" Foreground="Black" Margin="0,2"/>
+                            <TextBlock x:Name="TxtNotasInternasOrden" Text="{Binding DetallesActuales.NotasInternas}" Foreground="Black" Margin="0,2"/>
                         </StackPanel>
 
-                        <Button x:Name="BtnEtiqueta" Click="BtnEtiqueta_Click" Grid.Column="1" Content="Numero de eti" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black"/>
+                        <Button x:Name="BtnEtiqueta" Click="BtnEtiqueta_Click" Grid.Column="1" Content="{Binding DetallesActuales.Etiqueta.NumeroEtiqueta}" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black"/>
                         <Button x:Name="BtnTest" Click="BtnTest_Click" Grid.Column="1" Content="Probar cerrar" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black" Margin="0,30,0,0"/>
                     </Grid>
 
