@@ -1,31 +1,15 @@
 ﻿using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
 using GITPolyByFabi198.ViewModels;
-using Google.Apis.Sheets.v4;
-using Google.Apis.Sheets.v4.Data;
-using HtmlAgilityPack;
-using IronBarCode;
-using PdfSharp.Drawing;
-using PdfSharp.Pdf.IO;
-using System.Collections.Concurrent;
-using System.Collections.ObjectModel;
-using System.IO;
-using System.Net;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
-using System.Windows.Threading;
-
 namespace GITPolyByFabi198.Views
 {
    
     public partial class Orders : Window
     {
         private OrdersViewModel _viewModel => (OrdersViewModel)this.DataContext;
-        private readonly AuthService _authService = AuthService.Instance;
-        private readonly GoogleService _googleService = GoogleService.Instance;
         private readonly WebViewService _webViewService = WebViewService.Instance;
         private readonly LabelService _labelService = new LabelService();
         private string _urlDescargaEtiqueta = string.Empty;
@@ -171,6 +155,7 @@ namespace GITPolyByFabi198.Views
             this.Cursor = Cursors.Arrow;
 
             string idOrden = OrderIdTextBox.Text.Trim();
+            _viewModel.IdTiendaSeleccionada = ObtenerIdTiendaSeleccionada();
             SearchForOrderFromDifferentAccess(idOrden);
 
         }
@@ -205,7 +190,7 @@ namespace GITPolyByFabi198.Views
 
                 try
                 {
-                    await _labelService.DescargarEtiqueta(_urlDescargaEtiqueta, _nombreEtiMain, ObtenerIdTiendaSeleccionada(), _nombrePestanaFlex, _idOrdenMain); 
+                    await _labelService.DescargarEtiqueta(_urlDescargaEtiqueta, _nombreEtiMain, _viewModel.IdTiendaSeleccionada, _nombrePestanaFlex, _idOrdenMain); 
                 }
                 catch (Exception ex)
                 {
@@ -234,22 +219,12 @@ namespace GITPolyByFabi198.Views
             _viewModel.BuscarOrdenesPorTienda();
         }
 
-        
-
-        
-
-
-        
-
-        
-
-        
-
         private string ObtenerIdTiendaSeleccionada()
         {
 
             if (ComboTiendas.SelectedItem is ComboBoxItem selectedItem)
             {
+                System.Diagnostics.Debug.WriteLine($"Tienda: {selectedItem.Name}");
                 return selectedItem.Tag.ToString();
             }
 
@@ -278,97 +253,15 @@ namespace GITPolyByFabi198.Views
 
         private void ConfirmSearchButton_Click(object sender, RoutedEventArgs e)
         {
-            string criterio = TxtBuscarFiltro.Text.Trim().ToUpper();
-            if (string.IsNullOrEmpty(criterio)) return;
+            BuscarOrdenEnListaResult result = _viewModel.BuscarOrdenEnListas();
 
-            // Determinamos el tipo de búsqueda por la longitud
-            bool esBusquedaPorEtiqueta = (criterio.Length == 4);
-
-            OrdenModel ordenEncontrada = null;
-            bool esAbierta = false;
-
-            // 2. PRIMERA FASE: Buscar en la lista de Abiertas
-            foreach (OrdenModel orden in LstAbiertas.Items)
+            if (result.OrdenEncontrada.Id != "")
             {
-                if (esBusquedaPorEtiqueta)
-                {
-                    if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
-                    {
-                        ordenEncontrada = orden;
-                        esAbierta = true;
-                        break;
-                    }
-                }
-                else
-                {
-                    if (orden.Id.ToUpper().Contains(criterio))
-                    {
-                        ordenEncontrada = orden;
-                        esAbierta = true;
-                        break;
-                    }
-                }
-            }
-
-            // 3. SEGUNDA FASE: Si no apareció en abiertas, buscamos en Cerradas
-            if (ordenEncontrada == null)
-            {
-                foreach (OrdenModel orden in LstCerradas.Items)
-                {
-                    if (esBusquedaPorEtiqueta)
-                    {
-                        if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
-                        {
-                            ordenEncontrada = orden;
-                            esAbierta = false;
-                            break;
-                        }
-                    }
-                    else
-                    {
-                        if (orden.Id.ToUpper().Contains(criterio))
-                        {
-                            ordenEncontrada = orden;
-                            esAbierta = false;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            // 4. ACCIÓN VISUAL INTELIGENTE
-            if (ordenEncontrada != null)
-            {
-                if (esAbierta)
-                {
-                    // Operamos sobre el contenedor de Abiertas
-                    if (!ExpAbiertas.IsExpanded) ExpAbiertas.IsExpanded = true;
-
-                    LstAbiertas.SelectedItem = ordenEncontrada;
-
-                    var listBoxItem = (ListBoxItem)LstAbiertas.ItemContainerGenerator.ContainerFromItem(ordenEncontrada);
-                    listBoxItem?.Focus();
-
-                    LstAbiertas.ScrollIntoView(ordenEncontrada);
-                }
-                else
-                {
-                    // Operamos sobre el contenedor de Cerradas (Asegurate de ponerle Name="ExpCerradas" en tu XAML)
-                    if (!ExpCerradas.IsExpanded) ExpCerradas.IsExpanded = true;
-
-                    LstCerradas.SelectedItem = ordenEncontrada;
-
-                    var listBoxItem = (ListBoxItem)LstCerradas.ItemContainerGenerator.ContainerFromItem(ordenEncontrada);
-                    listBoxItem?.Focus();
-
-                    LstCerradas.ScrollIntoView(ordenEncontrada);
-                }
-            }
-            else
-            {
-                string tipoFiltro = esBusquedaPorEtiqueta ? "últimos 4 dígitos de etiqueta" : "ID de orden";
-                MessageBox.Show($"No se encontró ninguna orden (Abierta o Cerrada) que coincida con el {tipoFiltro}: '{criterio}'",
-                                "Búsqueda sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
+                ListBox listaActiva = result.EsAbierta ? LstAbiertas : LstCerradas;
+                listaActiva.UpdateLayout();
+                listaActiva.ScrollIntoView(result.OrdenEncontrada);
+                var listBoxItem = (ListBoxItem)listaActiva.ItemContainerGenerator.ContainerFromItem(result.OrdenEncontrada);
+                listBoxItem?.Focus();
             }
         }
 

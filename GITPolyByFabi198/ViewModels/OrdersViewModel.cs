@@ -12,6 +12,7 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
 
@@ -64,6 +65,21 @@ namespace GITPolyByFabi198.ViewModels
         [ObservableProperty]
         private string _idTiendaSeleccionada = "";
 
+        [ObservableProperty]
+        private string _txtSearchOrderOnList = "";
+
+        [ObservableProperty]
+        private bool _isExpAbiertasExpanded;
+
+        [ObservableProperty]
+        private bool _isExpCerradasExpanded;
+
+        [ObservableProperty]
+        private OrdenModel _selectedOrdenAbierta;
+
+        [ObservableProperty]
+        private OrdenModel _selectedOrdenCerrada;
+
 
         public ConcurrentQueue<string> ColaIdsParaEnriquecer { get; } = new ConcurrentQueue<string>();
 
@@ -81,20 +97,15 @@ namespace GITPolyByFabi198.ViewModels
 
         private async void TimerFlexEnVivo_Tick(object sender, EventArgs e)
         {
-
-            // Detenemos el timer momentáneamente para que, si la consulta tarda un poquito,
-            // no se dispare otra consulta encima de la anterior.
             _timerFlexEnVivo.Stop();
 
-
-            // Doble check de seguridad: Solo actuamos si sigue seleccionado Flex
-            if (_idTiendaSeleccionada == "999" || _idTiendaSeleccionada == "998")
+            if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
 
                 try
                 {
                     // Consultamos la planilla de Google
-                    List<string> idsPlanilla = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(_idTiendaSeleccionada);
+                    List<string> idsPlanilla = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
 
                     foreach (string id in idsPlanilla)
                     {
@@ -129,7 +140,7 @@ namespace GITPolyByFabi198.ViewModels
             }
 
             // Volvemos a encender el reloj para la próxima vuelta
-            if (_idTiendaSeleccionada == "999" || _idTiendaSeleccionada == "998")
+            if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
                 _timerFlexEnVivo.Start();
             }
@@ -299,11 +310,11 @@ namespace GITPolyByFabi198.ViewModels
 
         public async void BuscarOrdenesPorTienda()
         {
-            if (string.IsNullOrEmpty(_idTiendaSeleccionada)) return;
+            if (string.IsNullOrEmpty(IdTiendaSeleccionada)) return;
 
             _timerFlexEnVivo.Stop();
 
-            if (_idTiendaSeleccionada == "999" || _idTiendaSeleccionada == "998")
+            if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
 
                 OrdenesAbiertas.Clear();
@@ -311,7 +322,7 @@ namespace GITPolyByFabi198.ViewModels
                 try
                 {
                     
-                    List<string> idsFlex = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(_idTiendaSeleccionada);
+                    List<string> idsFlex = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
 
                     if (idsFlex.Count > 0)
                     {
@@ -347,7 +358,7 @@ namespace GITPolyByFabi198.ViewModels
                 
                 OrdenesAbiertas.Clear();
 
-                _ = Tarea1_DescargarYAgregarPaginasAsync(_idTiendaSeleccionada);
+                _ = Tarea1_DescargarYAgregarPaginasAsync(IdTiendaSeleccionada);
                 _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
             }
@@ -357,8 +368,8 @@ namespace GITPolyByFabi198.ViewModels
         private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId)
         {
 
-            _mostrarProgressBar = true;
-            _txtEstadoCarga = "Conectando con Gestión Resellers...";
+            MostrarProgressBar = true;
+            TxtEstadoCarga = $"Conectando con {tiendaId}...";
 
 
             string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
@@ -368,9 +379,9 @@ namespace GITPolyByFabi198.ViewModels
 
             while (hayMasPaginas)
             {
-                _txtEstadoCarga = $"Escaneando página {paginaActual}... ({OrdenesAbiertas.Count} órdenes válidas)";
+                TxtEstadoCarga = $"Escaneando página {paginaActual}... ({OrdenesAbiertas.Count} órdenes válidas)";
 
-                OrdersPerPageResult result = await _ordersService.ObtenerOrdenesOCASA(_idTiendaSeleccionada, paginaActual, urlFeeder, ColaIdsParaEnriquecer);
+                OrdersPerPageResult result = await _ordersService.ObtenerOrdenesOCASA(IdTiendaSeleccionada, paginaActual, urlFeeder, ColaIdsParaEnriquecer);
 
 
                 if (result.HayMasPaginas) { paginaActual++; }
@@ -379,7 +390,7 @@ namespace GITPolyByFabi198.ViewModels
                 await Task.Delay(50);
             }
 
-            _mostrarProgressBar = false;
+            MostrarProgressBar = false;
         }
 
         private async Task Tarea2_EnriquecerDatosEnFlujoAsync()
@@ -405,17 +416,17 @@ namespace GITPolyByFabi198.ViewModels
 
                         if (nodosArticulos != null && nodosArticulos.Count > 0)
                         {
-                            // Guardamos la descripción del primer ítem por si NO es una PC (comportamiento original)
+                            
                             articuloScrapeado = System.Net.WebUtility.HtmlDecode(nodosArticulos[0].InnerText.Trim());
 
-                            // Banderas para el detector de PCs (necesitamos las 5 en true)
+                            
                             bool tieneMother = false;
                             bool tieneGabinete = false;
                             bool tieneRam = false;
                             bool tieneSolido = false;
                             bool tieneMicro = false;
 
-                            // Recorremos TODOS los artículos de ESTA orden para buscar los componentes
+                            
                             if (nodosArticulos.Count >= 5)
                             {
                                 foreach (var nodo in nodosArticulos)
@@ -430,15 +441,12 @@ namespace GITPolyByFabi198.ViewModels
                                 }
                             }
 
-                            // ¡ALERTA DE PC!: Si están los 5 componentes presentes, forzamos la descripción a "PC"
+                            
                             if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
                             {
                                 articuloScrapeado = "PC";
                             }
                         }
-
-
-
 
 
                         string etiquetaScrapeada = "Sin Etiqueta";
@@ -518,5 +526,95 @@ namespace GITPolyByFabi198.ViewModels
             return namePdf; // Contingencia: si no cumple ninguna regla, deja el nombre original
         }
 
+        
+        public BuscarOrdenEnListaResult BuscarOrdenEnListas()
+        {
+
+            BuscarOrdenEnListaResult result = new BuscarOrdenEnListaResult();
+
+            string criterio = _txtSearchOrderOnList.Trim().ToUpper();
+
+            
+            bool esBusquedaPorEtiqueta = (criterio.Length == 4);
+            result.OrdenEncontrada.Id = "";
+
+            
+            foreach (OrdenModel orden in OrdenesAbiertas)
+            {
+                if (esBusquedaPorEtiqueta)
+                {
+                    if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
+                    {
+                        result.OrdenEncontrada = orden;
+                        result.EsAbierta = true;
+                        break;
+                    }
+                }
+                else
+                {
+                    if (orden.Id.ToUpper().Contains(criterio))
+                    {
+                        result.OrdenEncontrada = orden;
+                        result.EsAbierta = true;
+                        break;
+                    }
+                }
+            }
+
+            
+            if (result.OrdenEncontrada.Id == "")
+            {
+                foreach (OrdenModel orden in OrdenesCerradas)
+                {
+                    if (esBusquedaPorEtiqueta)
+                    {
+                        if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
+                        {
+                            result.OrdenEncontrada = orden;
+                            result.EsAbierta = false;
+                            break;
+                        }
+                    }
+                    else
+                    {
+                        if (orden.Id.ToUpper().Contains(criterio))
+                        {
+                            result.OrdenEncontrada = orden;
+                            result.EsAbierta = false;
+                            break;
+                        }
+                    }
+                }
+            }
+
+            
+            if (result.OrdenEncontrada.Id != "")
+            {
+                if (result.EsAbierta)
+                {
+                    IsExpAbiertasExpanded = true;     
+                }
+                else
+                {
+                    IsExpCerradasExpanded = true;      
+                }
+            }
+            else
+            {
+                string tipoFiltro = esBusquedaPorEtiqueta ? "últimos 4 dígitos de etiqueta" : "ID de orden";
+                MessageBox.Show($"No se encontró ninguna orden (Abierta o Cerrada) que coincida con el {tipoFiltro}: '{criterio}'",
+                                "Búsqueda sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
+            }
+
+
+            return result;
+        }
+
+    }
+
+    public class BuscarOrdenEnListaResult
+    {
+        public OrdenModel OrdenEncontrada { get; set; }
+        public bool EsAbierta { get; set; }
     }
 }
