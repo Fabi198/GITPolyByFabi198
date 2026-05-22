@@ -14,7 +14,7 @@
 
         <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
             <StackPanel Orientation="Horizontal" Margin="0,0,30,0">
-                <ComboBox Name="ComboTiendas" Width="180" Height="30" VerticalContentAlignment="Center" Grid.IsSharedSizeScope="True">
+                <ComboBox Name="ComboTiendas" Width="180" Height="30" VerticalContentAlignment="Center" Grid.IsSharedSizeScope="True" SelectedValue="{Binding IdTiendaSeleccionada, Mode=TwoWay}" SelectedValuePath="Tag">
                     <ComboBoxItem Content="MallWeb" Tag="158" IsSelected="True" Foreground="Black"/>
                     <ComboBoxItem Content="SurfWeb" Tag="188" IsSelected="False" Foreground="Black"/>
                     <ComboBoxItem Content="Shira" Tag="277" IsSelected="False" Foreground="Black"/>

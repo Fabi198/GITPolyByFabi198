@@ -27,6 +27,7 @@ namespace GITPolyByFabi198.Views
         private readonly AuthService _authService = AuthService.Instance;
         private readonly GoogleService _googleService = GoogleService.Instance;
         private readonly WebViewService _webViewService = WebViewService.Instance;
+        private readonly LabelService _labelService = new LabelService();
         private string _urlDescargaEtiqueta = string.Empty;
         private bool _webViewInicializado = false;
         private string _idOrdenMain = "";
@@ -34,10 +35,9 @@ namespace GITPolyByFabi198.Views
         private string _urlOrdenOriginal = null;
         private string _nombreEtiMain = "";
         private string _nombrePestanaFlex = "";
-        private string _spreadsheetId = "1selrkU2goUZMMNvQvptRGogtxlDzYDxESmhbaOUgboU";
 
         private DispatcherTimer _timerFlexEnVivo;
-        private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
+        
 
 
 
@@ -175,7 +175,6 @@ namespace GITPolyByFabi198.Views
 
         }
 
-
         private async void SearchForOrderFromDifferentAccess(string idOrden)
         {
             OrdenDetails resultado = await _viewModel.BuscarOrden(idOrden, _webViewInicializado);
@@ -206,98 +205,7 @@ namespace GITPolyByFabi198.Views
 
                 try
                 {
-
-
-                    // 3. Armamos la ruta automática a la carpeta "Descargas" del Windows actual
-                    string carpetaDescargas = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-                    string rutaCompletaPdf = System.IO.Path.Combine(carpetaDescargas, $"mercadoenvios_{_nombreEtiMain}.pdf");
-
-                    // 4. Descargamos el PDF en silencio usando la URL original que ya tenías
-                    bool descargaExitosa = await DescargarYGuardarPdfDesdeUrlAsync(_urlDescargaEtiqueta, rutaCompletaPdf);
-
-                    if (descargaExitosa)
-                    {
-                        // 5. Examinamos el archivo físico para extraer el código QR oculto
-                        string textoQr = ExtraerTextoDelQrDesdeArchivoFisico(rutaCompletaPdf);
-
-                        if (!string.IsNullOrEmpty(textoQr))
-                        {
-                            // 6. ¡Éxito! Guardamos el QR en tu modelo o variable para los siguientes procesos
-                            System.Diagnostics.Debug.WriteLine($"QR Extraído con éxito: {textoQr}");
-
-                            // Escribirlo en la planilla de FLEX
-                            try
-                            {
-                                // 1. Primero leemos toda la columna C usando el Service del Singleton
-                                // Usamos el parámetro 'nombrePestana' que entra al método
-                                string rangoLectura = $"'{_nombrePestanaFlex}'!C:C";
-
-                                // 🌟 CAMBIO CLAVE: Usamos 'Service' (con mayúscula), que es la propiedad de nuestra clase
-                                var requestLectura = _googleService.Service.Spreadsheets.Values.Get(_spreadsheetId, rangoLectura);
-                                var responseLectura = await requestLectura.ExecuteAsync();
-                                var filas = responseLectura.Values;
-
-                                int numeroFilaEncontrada = -1;
-
-                                // 2. Buscamos el ID de la orden en las filas devueltas
-                                for (int i = 0; i < filas.Count; i++)
-                                {
-                                    if (filas[i].Count > 0 && filas[i][0]?.ToString().Trim() == _idOrdenMain.Trim())
-                                    {
-                                        // Las filas en los rangos de Google Sheets son base 1, por eso sumamos 1 al índice de C#
-                                        numeroFilaEncontrada = i + 1;
-                                        break;
-                                    }
-                                }
-
-                                // Si no encontramos el número de orden en la columna C, salimos
-                                if (numeroFilaEncontrada == -1)
-                                {
-                                    System.Diagnostics.Debug.WriteLine($"[Sheets] No se encontró el ID {_idOrdenMain} en la columna C.");
-                                }
-
-                                // 3. Ya sabemos la fila exacta. Ahora preparamos la escritura en la columna D de esa fila
-                                string rangoEscritura = $"'{_nombrePestanaFlex}'!D{numeroFilaEncontrada}";
-
-                                var listaValores = new List<IList<object>>
-                                {
-                                    new List<object> { textoQr } // El texto extraído del QR va acá
-                                };
-
-                                ValueRange body = new ValueRange
-                                {
-                                    Values = listaValores
-                                };
-
-                                // 4. Mandamos el Update a Google Sheets usando el Service del Singleton
-                                // 🌟 CAMBIO CLAVE: Nuevamente apuntamos a 'Service'
-                                var requestEscritura = _googleService.Service.Spreadsheets.Values.Update(body, _spreadsheetId, rangoEscritura);
-                                requestEscritura.ValueInputOption = SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
-
-                                await requestEscritura.ExecuteAsync();
-
-                                System.Diagnostics.Debug.WriteLine($"[Sheets] Columna D actualizada con éxito para la orden {_idOrdenMain} en la fila {numeroFilaEncontrada}");
-                                
-                            }
-                            catch (Exception ex)
-                            {
-                                System.Diagnostics.Debug.WriteLine($"Error al escribir QR en Sheets: {ex.Message}");
-                                
-                            }
-                        }
-                        else
-                        {
-                            System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro.");
-                        }
-
-                        string rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
-
-                    }
-                    else
-                    {
-                        MessageBox.Show("No se pudo descargar la etiqueta. Revisá la conexión a internet.",
-                                        "Error de Descarga", MessageBoxButton.OK, MessageBoxImage.Error);
-                    }
+                    await _labelService.DescargarEtiqueta(_urlDescargaEtiqueta, _nombreEtiMain, ObtenerIdTiendaSeleccionada(), _nombrePestanaFlex, _idOrdenMain); 
                 }
                 catch (Exception ex)
                 {
@@ -306,169 +214,24 @@ namespace GITPolyByFabi198.Views
                 }
                 finally
                 {
-                    // 7. Restauramos el cursor normal pase lo que pase
                     this.Cursor = Cursors.Arrow;
                 }
             }
         }
 
-        private async Task<bool> DescargarYGuardarPdfDesdeUrlAsync(string url, string rutaGuardado)
-        {
-            try
-            {
-                // Al usar el _httpClient de esta clase, viaja con la cookie "session_id" adjunta
-                var client = _authService.GetHttpClient();
-                byte[] pdfBytes = await client.GetByteArrayAsync(_urlDescargaEtiqueta);
-                await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
+        
 
-                // Escribe el archivo físicamente en la carpeta elegida
-                await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
-                return true;
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error al descargar PDF con sesión: {ex.Message}");
-                return false;
-            }
-        }
+        // DE ACA PARA ARRIBA ESTA LIMPIO
 
-        public string ExtraerTextoDelQrDesdeArchivoFisico(string rutaPdf)
-        {
-
-            try
-            {
-                // 1. Usamos el lector de PDFs que instalaste por NuGet
-                // (Si te sigue marcando error abajo, probá cambiar 'PdfBarcodeReader' por 'BarcodeReader')
-                var pdfDocument = BarcodeReader.ReadPdf(rutaPdf);
-
-                if (pdfDocument == null) return null;
-
-                // 2. Iteramos sobre todos los códigos encontrados en el archivo
-                foreach (var barcode in pdfDocument)
-                {
-                    // 3. Filtramos para que solo devuelva si es un código QR
-                    // Nota: Si 'BarcodeWriter' te da error, podés usar: barcode.BarcodeType.ToString().Contains("QR")
-                    if (barcode.BarcodeType == BarcodeEncoding.QRCode)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"[Lector exitoso] Contenido del QR: {barcode.Text}");
-
-                        // Cortamos el método acá y devolvemos el string original de Mercado Libre
-                        return ConvertirJsonAlFormatoPistola(barcode.Text);
-                    }
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"[Error PdfBarcodeReader] Falló la lectura: {ex.Message}");
-            }
-
-            // Si no encontró ningún QR en la etiqueta, devuelve null
-            return null;
-        }
-
-        public string ConvertirJsonAlFormatoPistola(string jsonCrudoFromIron)
-        {
-            try
-            {
-                // Parsea el JSON que te devolvió el IronBarCode
-                using (JsonDocument doc = JsonDocument.Parse(jsonCrudoFromIron))
-                {
-                    JsonElement root = doc.RootElement;
-
-                    // Extraemos cada uno de los 4 campos clave del QR
-                    string id = root.GetProperty("id").GetString();
-
-                    // Ojo: sender_id a veces viene como número en el JSON, usamos GetRawText por las dudas
-                    string senderId = root.GetProperty("sender_id").GetRawText();
-
-                    string hashCode = root.GetProperty("hash_code").GetString();
-                    string securityDigit = root.GetProperty("security_digit").GetString();
-
-                    // 🌟 LA MAGIA: Armamos el string deformado calcando el comportamiento de la pistola:
-                    // Reemplazamos los { } por [ ], las comillas por [ ], y los dos puntos por Ñ
-                    string resultadoDeformado = $"id[Ñ[{id}[,[sender?id[Ñ{senderId},[hash?code[Ñ[{hashCode}[,[security?digit[Ñ[{securityDigit}[[*";
-
-                    // Un último detalle: la pistola a veces cambia barras '/' por signos de exclamación o cosas raras.
-                    // Si notás que el hash_code de la pistola tiene caracteres raros, se pueden reemplazar acá.
-                    // Por lo que me mostraste, cambia las barras '/' por '¡' y los '=' por '¿'. Lo dejamos configurado:
-                    resultadoDeformado = resultadoDeformado.Replace("/", "¡").Replace("=", "¿");
-
-                    return resultadoDeformado;
-                }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error al deformar el JSON: {ex.Message}");
-                // Si algo falla, devolvemos el original para no perder el dato
-                return jsonCrudoFromIron;
-            }
-        }
+        
 
         private async void ConfirmSelectionButton_Click(object sender, RoutedEventArgs e)
         {
-            string idTienda = ObtenerIdTiendaSeleccionada();
-            if (string.IsNullOrEmpty(idTienda)) return;
+            this.Cursor = Cursors.Wait;
+            await Task.Delay(2000);
+            this.Cursor = Cursors.Arrow;
 
-            _timerFlexEnVivo.Stop();
 
-            if (idTienda == "999" || idTienda == "998")
-            {
-                this.Cursor = Cursors.Wait;
-                await Task.Delay(2000);
-                this.Cursor = Cursors.Arrow;
-
-                OrdenesAbiertas.Clear();
-                _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
-
-                try
-                {
-                    // 4. Llamamos a la API de Google Sheets
-                    List<string> idsFlex = await ObtenerOrdenesFlexAbiertasAsync(idTienda);
-
-                    if (idsFlex.Count > 0)
-                    {
-                        foreach (string id in idsFlex)
-                        {
-                            // PASO A: Creamos el objeto visual en la lista de la interfaz 
-                            // Usá el mismo modelo y propiedades que use tu Tarea1 tradicional
-                            App.Current.Dispatcher.Invoke(() =>
-                            {
-                                OrdenesAbiertas.Add(new OrdenModel { Id = id });
-                            });
-
-                            // PASO B: Lo metemos en la cola para que la Tarea 2 sepa que tiene que procesarlo
-                            _colaIdsParaEnriquecer.Enqueue(id);
-                        }
-
-                        // 5. Disparamos la Tarea 2 de siempre para que empiece a rellenar los datos en caliente
-                        _ = Tarea2_EnriquecerDatosEnFlujoAsync();
-
-                        _timerFlexEnVivo.Start();
-                    }
-                }
-                catch (Exception ex)
-                {
-                    MessageBox.Show($"Error al conectar con Google Sheets: {ex.Message}",
-                                    "Error de Conexión", MessageBoxButton.OK, MessageBoxImage.Error);
-                }
-
-            }
-            else
-            {
-
-                _timerFlexEnVivo.Stop();
-
-                // Bloqueo rápido de interfaz solo para la primera consulta masiva
-                this.Cursor = Cursors.Wait;
-                await Task.Delay(2000);
-                this.Cursor = Cursors.Arrow;
-                OrdenesAbiertas.Clear();
-                _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
-
-                _ = Tarea1_DescargarYAgregarPaginasAsync(idTienda);
-                _ = Tarea2_EnriquecerDatosEnFlujoAsync();
-
-            }
         }
 
         public async Task<List<string>> ObtenerOrdenesFlexAbiertasAsync(string idTienda)
@@ -823,32 +586,7 @@ namespace GITPolyByFabi198.Views
             return "000000";
         }
 
-        public string RecortarEtiquetaTermica(string rutaPdfOriginal)
-        {
-
-            string rutaPdfRecortado = rutaPdfOriginal.Replace(".pdf", "_recortado.pdf");
-
-
-            PdfSharp.Pdf.PdfDocument pdfDocument = PdfSharp.Pdf.IO.PdfReader.Open(rutaPdfOriginal, PdfDocumentOpenMode.Modify);
-
-            PdfSharp.Pdf.PdfPage pagina = pdfDocument.Pages[0];
-
-            
-            XRect rect = new XRect(10, 0, 300, 600);
-            PdfSharp.Pdf.PdfRectangle cropRect = new PdfSharp.Pdf.PdfRectangle(rect);
-
-          
-
-            pagina.CropBox = cropRect;
-            pagina.MediaBox = cropRect;
-
-            
-            pdfDocument.Save(rutaPdfRecortado);
-
-
-            System.Diagnostics.Debug.WriteLine($"[Crop Duro] PDF re-dimensionado a {108}x{220}mm: {rutaPdfRecortado}");
-            return rutaPdfRecortado;
-        }
+        
 
         private string ObtenerIdTiendaSeleccionada()
         {
@@ -861,115 +599,17 @@ namespace GITPolyByFabi198.Views
             return "";
         }
 
-
-        private async Task ClasificarYOrdenarTodoElBloqueAsync(List<OrdenModel> listaDeOrdenes)
-        {
-            // Corremos todo el procesamiento pesado en un hilo de fondo (segundo plano)
-            await Task.Run(() =>
-            {
-                // 1. Creamos listas temporales para trabajar en memoria sin pisar la interfaz
-                var tempMonitores = new List<OrdenModel>();
-                var tempImpresoras = new List<OrdenModel>();
-                var tempSolidos = new List<OrdenModel>();
-                var tempMemorias = new List<OrdenModel>();
-                var tempMousesTeclados = new List<OrdenModel>();
-                var tempRigidos = new List<OrdenModel>();
-                var tempSdsExternos = new List<OrdenModel>();
-                var tempPcs = new List<OrdenModel>();
-                var tempMiscelaneous = new List<OrdenModel>();
-                var tempGabinetes = new List<OrdenModel>();
-                var tempMicros = new List<OrdenModel>();
-
-                // 2. Recorremos la lista que pasamos por parámetro y sumamos a la categoría
-                foreach (var orden in listaDeOrdenes)
-                {
-                    if (string.IsNullOrEmpty(orden.Descripcion))
-                    {
-                        tempMiscelaneous.Add(orden);
-                        continue;
-                    }
-
-                    string desc = orden.Descripcion.ToLower();
-
-                    if (desc.Contains("mouse") || desc.Contains("teclado") || desc.Contains("kit teclado") || desc.Contains("auricular") || desc.Contains("webcam"))
-                        tempMousesTeclados.Add(orden);
-                    else if (desc.Contains("impresora") || desc.Contains("multifuncion"))
-                        tempImpresoras.Add(orden);
-                    else if (desc.Contains("ssd") || desc.Contains("solido") || desc.Contains("sólido"))
-                        tempSolidos.Add(orden);
-                    else if (desc.Contains("ddr4") || desc.Contains("ram") || desc.Contains("ddr5"))
-                        tempMemorias.Add(orden);
-                    else if (desc.Contains("monitor") || desc.Contains("tv") || desc.Contains("pantalla") || desc.Contains("televisor"))
-                        tempMonitores.Add(orden);
-                    else if (desc.Contains("gabinete"))
-                        tempGabinetes.Add(orden);
-                    else if (desc.Contains("micro ") || desc.Contains("micro procesador") || desc.Contains("amd") || desc.Contains("intel"))
-                        tempMicros.Add(orden);
-                    else if (desc.Contains("disco rigido") || desc.Contains("hdd") || desc.Contains("rígido"))
-                        tempRigidos.Add(orden);
-                    else if (desc.Contains("sd") || desc.Contains("micro sd") || desc.Contains("externo") || desc.Contains("pendrive"))
-                        tempSdsExternos.Add(orden);
-                    else if (desc.Contains("pc"))
-                        tempPcs.Add(orden);
-                    else
-                        tempMiscelaneous.Add(orden);
-                }
-
-                // 3. Aplicamos el DOBLE CRITERIO DE ORDENAMIENTO a cada lista temporal
-                // Primero por descripción alfabética, desempata por ID de orden (antigüedad)
-                var ordMonitores = tempMonitores.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordImpresoras = tempImpresoras.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordSolidos = tempSolidos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMemorias = tempMemorias.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMousesTeclados = tempMousesTeclados.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordRigidos = tempRigidos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordSdsExternos = tempSdsExternos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordPcs = tempPcs.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMiscelaneous = tempMiscelaneous.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordGabinetes = tempGabinetes.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMicros = tempMicros.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-
-                // 4. Volcamos todo junto a las colecciones de la interfaz usando el Dispatcher
-                App.Current.Dispatcher.Invoke(() =>
-                {
-                    ActualizarColeccion(CatMonitores, ordMonitores);
-                    ActualizarColeccion(CatImpresoras, ordImpresoras);
-                    ActualizarColeccion(CatSolidos, ordSolidos);
-                    ActualizarColeccion(CatMemorias, ordMemorias);
-                    ActualizarColeccion(CatMousesTeclados, ordMousesTeclados);
-                    ActualizarColeccion(CatRigidos, ordRigidos);
-                    ActualizarColeccion(CatSdsExternos, ordSdsExternos);
-                    ActualizarColeccion(CatPcs, ordPcs);
-                    ActualizarColeccion(CatMiscelaneous, ordMiscelaneous);
-                    ActualizarColeccion(CatGabinetes, ordGabinetes);
-                    ActualizarColeccion(CatMicros, ordMicros);
-                });
-            });
-        }
-
-        // Método auxiliar para limpiar y llenar las ObservableCollections sin romper el enlace de WPF
-        private void ActualizarColeccion(ObservableCollection<OrdenModel> destino, List<OrdenModel> origen)
-        {
-            destino.Clear();
-            foreach (var item in origen)
-            {
-                destino.Add(item);
-            }
-        }
-
         private async void LstCategorias_MouseDoubleClick(object sender, System.Windows.Input.MouseButtonEventArgs e)
         {
-            // El 'sender' es el ListBox que el usuario clickeó (Mouses, Micros, Gabinetes, etc.)
             if (sender is ListBox listBoxActivo && listBoxActivo.SelectedItem is OrdenModel ordenSeleccionada)
             {
-                // Lanzamos el método core de búsqueda que ya teníamos mapeado con el WebView2
-                await ProcesarBusquedaDeOrdenAsync(ordenSeleccionada.Id);
+                await _viewModel.BuscarOrden(ordenSeleccionada.Id, _webViewInicializado);
             }
         }
 
         private void BtnTest_Click(object sender, RoutedEventArgs e)
         {
-            OrdenModel ordenProcesada = RemoverOrdenDeTodasLasCategorias(_idOrdenMain);
+            OrdenModel ordenProcesada = _viewModel.RemoverOrdenDeTodasLasCategorias(_idOrdenMain);
 
             App.Current.Dispatcher.Invoke(() =>
             {

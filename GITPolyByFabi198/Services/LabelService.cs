@@ -1,6 +1,11 @@
-﻿using HtmlAgilityPack;
+﻿using Google.Apis.Sheets.v4;
+using Google.Apis.Sheets.v4.Data;
+using HtmlAgilityPack;
+using PdfSharp.Drawing;
+using PdfSharp.Pdf.IO;
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
@@ -14,7 +19,8 @@ namespace GITPolyByFabi198.Services
     {
 
         private readonly AuthService _authService = AuthService.Instance;
-
+        private readonly GoogleService _googleService = GoogleService.Instance;
+        private readonly QRService _qrService = new QRService();
 
         public LabelService()
         {
@@ -106,6 +112,110 @@ namespace GITPolyByFabi198.Services
                 NumeroEtiqueta = null,
                 UrlDescarga = null
             };
+        }
+    
+    
+        public async Task<bool> DescargarEtiqueta(string urlDescarga, string nombreEtiMain, string idTienda, string nombrePestana, string idOrdenMain)
+        {
+            try
+            {
+                string carpetaDescargas = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                string rutaCompletaPdf = System.IO.Path.Combine(carpetaDescargas, $"mercadoenvios_{nombreEtiMain}.pdf");
+
+                // 4. Descargamos el PDF en silencio usando la URL original que ya tenías
+                bool descargaExitosa = await DescargarYGuardarPdfDesdeUrlAsync(urlDescarga, rutaCompletaPdf);
+
+                if (descargaExitosa)
+                {
+
+                    if (idTienda == "999" || idTienda == "998")
+                    {
+
+                        string textoQr = _qrService.ExtraerTextoDelQrDesdeArchivoFisico(rutaCompletaPdf);
+
+                        if (!string.IsNullOrEmpty(textoQr))
+                        {
+                            
+                            System.Diagnostics.Debug.WriteLine($"QR Extraído con éxito: {textoQr}");
+
+                            _googleService.EscribirQREnPlanilla(nombrePestana, idOrdenMain, textoQr);
+
+                        }
+                        else
+                        {
+                            System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro.");
+                        }
+
+
+                        return true;
+                    }
+
+
+                    string rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
+
+                    return true;
+
+                }
+                else
+                {
+                    MessageBox.Show("No se pudo descargar la etiqueta. Revisá la conexión a internet.",
+                                    "Error de Descarga", MessageBoxButton.OK, MessageBoxImage.Error);
+
+                    return false;
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al descargar la etiqueta: {ex.Message}");
+                return false;
+            }
+        }
+
+        private async Task<bool> DescargarYGuardarPdfDesdeUrlAsync(string urlDescargaEtiqueta, string rutaGuardado)
+        {
+            try
+            {
+                
+                var client = _authService.GetHttpClient();
+                byte[] pdfBytes = await client.GetByteArrayAsync(urlDescargaEtiqueta);
+                await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
+
+                
+                await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
+                return true;
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error al descargar PDF con sesión: {ex.Message}");
+                return false;
+            }
+        }
+
+        private string RecortarEtiquetaTermica(string rutaPdfOriginal)
+        {
+
+            string rutaPdfRecortado = rutaPdfOriginal.Replace(".pdf", "_recortado.pdf");
+
+
+            PdfSharp.Pdf.PdfDocument pdfDocument = PdfSharp.Pdf.IO.PdfReader.Open(rutaPdfOriginal, PdfDocumentOpenMode.Modify);
+
+            PdfSharp.Pdf.PdfPage pagina = pdfDocument.Pages[0];
+
+
+            XRect rect = new XRect(10, 0, 300, 600);
+            PdfSharp.Pdf.PdfRectangle cropRect = new PdfSharp.Pdf.PdfRectangle(rect);
+
+
+
+            pagina.CropBox = cropRect;
+            pagina.MediaBox = cropRect;
+
+
+            pdfDocument.Save(rutaPdfRecortado);
+
+
+            System.Diagnostics.Debug.WriteLine($"[Crop Duro] PDF re-dimensionado a {108}x{220}mm: {rutaPdfRecortado}");
+            return rutaPdfRecortado;
         }
     }
 
