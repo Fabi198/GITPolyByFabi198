@@ -177,5 +177,16 @@ namespace GITPolyByFabi198.Services
         {
             return _httpClient;
         }
+
+
+        public string ObtenerSessionIdCookie()
+        {
+            var cookies = this.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
+            foreach (Cookie c in cookies)
+            {
+                if (c.Name == "session_id") return c.Value;
+            }
+            return string.Empty;
+        }
     }
 }

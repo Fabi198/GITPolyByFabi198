@@ -1,37 +1,26 @@
-﻿using Docnet.Core;
-using GITPolyByFabi198.Moldes;
+﻿using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
-using Google.Apis.Auth.OAuth2;
-using Google.Apis.Services;
+using GITPolyByFabi198.ViewModels;
 using Google.Apis.Sheets.v4;
 using Google.Apis.Sheets.v4.Data;
 using HtmlAgilityPack;
 using IronBarCode;
-using iText.Kernel.Geom;
-using iText.Kernel.Pdf;
+using PdfSharp.Drawing;
+using PdfSharp.Pdf.IO;
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
-using System.Drawing;
-using System.Drawing.Imaging;
 using System.IO;
 using System.Net;
-using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Threading;
-using UglyToad.PdfPig;
-using UglyToad.PdfPig.Core;
-using UglyToad.PdfPig.Writer;
-using ZXing;
 
 namespace GITPolyByFabi198.Views
 {
-    /// <summary>
-    /// Lógica de interacción para Orders.xaml
-    /// </summary>
+   
     public partial class Orders : Window
     {
 
@@ -45,10 +34,11 @@ namespace GITPolyByFabi198.Views
         private string _nombreEtiMain = "";
         private string _nombrePestanaFlex = "";
         private string _spreadsheetId = "1selrkU2goUZMMNvQvptRGogtxlDzYDxESmhbaOUgboU";
+
         private DispatcherTimer _timerFlexEnVivo;
+        private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
-        private ConcurrentQueue<string> _colaIdsParaEnriquecer = new ConcurrentQueue<string>();
         public ObservableCollection<OrdenModel> CatMonitores { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatImpresoras { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatSolidos { get; set; } = new ObservableCollection<OrdenModel>();
@@ -65,6 +55,10 @@ namespace GITPolyByFabi198.Views
         public Orders(AuthService authService)
         {
             InitializeComponent();
+
+            this.DataContext = new OrdersViewModel();
+
+
 
             _authService = authService;
 
@@ -508,7 +502,7 @@ namespace GITPolyByFabi198.Views
                                 var requestEscritura = _googleService.Service.Spreadsheets.Values.Update(body, _spreadsheetId, rangoEscritura);
                                 requestEscritura.ValueInputOption = SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
 
-                                //await requestEscritura.ExecuteAsync();
+                                await requestEscritura.ExecuteAsync();
 
                                 System.Diagnostics.Debug.WriteLine($"[Sheets] Columna D actualizada con éxito para la orden {_idOrdenMain} en la fila {numeroFilaEncontrada}");
                                 
@@ -922,10 +916,6 @@ namespace GITPolyByFabi198.Views
                         HtmlDocument doc = new HtmlDocument();
                         doc.LoadHtml(htmlContent);
 
-                        //var nodoDescripcion = doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tbody//tr[contains(@class,'even') or contains(@class,'odd')][1]/td[2]") ??
-                        //                      doc.DocumentNode.SelectSingleNode("//table[@id='widget']//tr[1]/td[2]");
-                        //string articuloScrapeado = nodoDescripcion != null ? System.Net.WebUtility.HtmlDecode(nodoDescripcion.InnerText.Trim()) : "Sin descripción";
-
                         var nodosArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]/td[2]");
 
                         string articuloScrapeado = "Sin descripción";
@@ -1066,58 +1056,22 @@ namespace GITPolyByFabi198.Views
 
             string rutaPdfRecortado = rutaPdfOriginal.Replace(".pdf", "_recortado.pdf");
 
-            try
-            {
-                // 1. Verificar si el archivo de origen realmente existe y tiene datos
-                if (!File.Exists(rutaPdfOriginal))
-                {
-                    throw new FileNotFoundException($"El archivo de origen no existe en la ruta: {System.IO.Path.GetFullPath(rutaPdfOriginal)}");
-                }
-                if (new FileInfo(rutaPdfOriginal).Length == 0)
-                {
-                    throw new InvalidDataException("El archivo PDF de origen está vacío (0 KB).");
-                }
 
-                // 2. Leer el archivo completo a memoria para evitar bloqueos del sistema operativo
-                byte[] sourceBytes = File.ReadAllBytes(rutaPdfOriginal);
-                byte[] outputBytes;
+            PdfSharp.Pdf.PdfDocument pdfDocument = PdfSharp.Pdf.IO.PdfReader.Open(rutaPdfOriginal, PdfDocumentOpenMode.Modify);
 
-                using (MemoryStream msReader = new MemoryStream(sourceBytes))
-                using (MemoryStream msWriter = new MemoryStream())
-                {
-                    using (PdfReader reader = new PdfReader(msReader))
-                    using (PdfWriter writer = new PdfWriter(msWriter))
-                    {
-                        using (iText.Kernel.Pdf.PdfDocument pdfDoc = new iText.Kernel.Pdf.PdfDocument(reader, writer))
-                        {
-                            int totalPages = pdfDoc.GetNumberOfPages();
-                            iText.Kernel.Geom.Rectangle rect = new iText.Kernel.Geom.Rectangle(0, 0, 108, 220);
+            PdfSharp.Pdf.PdfPage pagina = pdfDocument.Pages[0];
 
-                            for (int i = 1; i <= totalPages; i++)
-                            {
-                                PdfPage page = pdfDoc.GetPage(i);
-                                page.SetCropBox(rect);
-                                page.SetMediaBox(rect);
-                            }
+            
+            XRect rect = new XRect(10, 0, 300, 600);
+            PdfSharp.Pdf.PdfRectangle cropRect = new PdfSharp.Pdf.PdfRectangle(rect);
 
-                            pdfDoc.Close(); // Fuerza la escritura en el MemoryStream
-                        }
-                    }
-                    outputBytes = msWriter.ToArray();
-                }
+          
 
-                // 3. Escribir físicamente el resultado en el disco de un solo golpe
-                File.WriteAllBytes(rutaPdfRecortado, outputBytes);
+            pagina.CropBox = cropRect;
+            pagina.MediaBox = cropRect;
 
-                Console.WriteLine($"¡Éxito! Archivo creado. Tamaño: {new FileInfo(rutaPdfRecortado).Length} bytes.");
-            }
-            catch (Exception ex)
-            {
-                // Esto detendrá la ejecución y te dirá exactamente qué está fallando en la consola
-                Console.WriteLine("--- ERROR CRÍTICO DETECTADO ---");
-                Console.WriteLine(ex.ToString());
-                throw;
-            }
+            
+            pdfDocument.Save(rutaPdfRecortado);
 
 
             System.Diagnostics.Debug.WriteLine($"[Crop Duro] PDF re-dimensionado a {108}x{220}mm: {rutaPdfRecortado}");
