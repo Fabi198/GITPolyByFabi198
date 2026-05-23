@@ -1,4 +1,5 @@
-﻿using CommunityToolkit.Mvvm.ComponentModel;
+﻿using Aspose.Pdf.Operators;
+using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
@@ -31,7 +32,8 @@ namespace GITPolyByFabi198.ViewModels
 
         private string _idOrdenMain;
         private string _urlOrdenOriginal;
-
+        private bool _isScanningTask1Active = false;
+        private bool _procesandoBusquedaExterna = false;
 
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
@@ -46,6 +48,12 @@ namespace GITPolyByFabi198.ViewModels
         public ObservableCollection<OrdenModel> CatMiscelaneous { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatGabinetes { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatMicros { get; set; } = new ObservableCollection<OrdenModel>();
+
+        public bool ProcesandoBusquedaExterna
+        {
+            get => _procesandoBusquedaExterna;
+            set => _procesandoBusquedaExterna = value;
+        }
 
         public OrdenModel OrdenSeleccionada { get; set; }
         public ICommand ProcesarEtiquetaCommand { get; }
@@ -79,6 +87,12 @@ namespace GITPolyByFabi198.ViewModels
 
         [ObservableProperty]
         private OrdenModel _selectedOrdenCerrada;
+
+        [ObservableProperty]
+        private string _descripcion = "Cargando...";
+
+        [ObservableProperty]
+        private string _etiqueta = "Buscando...";
 
 
         public ConcurrentQueue<string> ColaIdsParaEnriquecer { get; } = new ConcurrentQueue<string>();
@@ -307,7 +321,6 @@ namespace GITPolyByFabi198.ViewModels
             }
         }
     
-
         public async void BuscarOrdenesPorTienda()
         {
             if (string.IsNullOrEmpty(IdTiendaSeleccionada)) return;
@@ -364,13 +377,14 @@ namespace GITPolyByFabi198.ViewModels
             }
         }
 
-
         private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId)
         {
 
             MostrarProgressBar = true;
             TxtEstadoCarga = $"Conectando con {tiendaId}...";
-
+            ColaIdsParaEnriquecer.Clear();
+            OrdenesAbiertas.Clear();
+            _isScanningTask1Active = true;
 
             string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
             int paginaActual = 1;
@@ -381,22 +395,36 @@ namespace GITPolyByFabi198.ViewModels
             {
                 TxtEstadoCarga = $"Escaneando página {paginaActual}... ({OrdenesAbiertas.Count} órdenes válidas)";
 
-                OrdersPerPageResult result = await _ordersService.ObtenerOrdenesOCASA(IdTiendaSeleccionada, paginaActual, urlFeeder, ColaIdsParaEnriquecer);
-
+                var result = await _ordersService.ObtenerOrdenesOCASA(IdTiendaSeleccionada, paginaActual, urlFeeder, ColaIdsParaEnriquecer);
+                hayMasPaginas = result.HayMasPaginas;
 
                 if (result.HayMasPaginas) { paginaActual++; }
-                hayMasPaginas = result.HayMasPaginas;
+
+                if (result.Ordenes != null && result.Ordenes.Count > 0)
+                {
+                    App.Current.Dispatcher.Invoke(() =>
+                    {
+                        foreach (var ord in result.Ordenes)
+                        {
+                            if (!OrdenesAbiertas.Any(o => o.Id == ord.Id))
+                                IsExpAbiertasExpanded = true;
+                                OrdenesAbiertas.Add(ord);
+                                ColaIdsParaEnriquecer.Append(ord.Id);
+                        }
+                    });
+                }
 
                 await Task.Delay(50);
             }
 
             MostrarProgressBar = false;
+            _isScanningTask1Active = false;
         }
 
         private async Task Tarea2_EnriquecerDatosEnFlujoAsync()
         {
 
-            while (!ColaIdsParaEnriquecer.IsEmpty)
+            while (_isScanningTask1Active || !ColaIdsParaEnriquecer.IsEmpty)
             {
 
                 if (ColaIdsParaEnriquecer.TryDequeue(out string id))
@@ -464,22 +492,29 @@ namespace GITPolyByFabi198.ViewModels
                             }
                         }
 
+                        App.Current.Dispatcher.Invoke(() =>
+                        {
+                            var ordenAModificar = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
+                            if (ordenAModificar != null)
+                            {
+                                ordenAModificar.Descripcion = articuloScrapeado;
+                                ordenAModificar.Etiqueta = etiquetaScrapeada;
+                            }
+                        });
 
-                        var ordenAModificar = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
-                        if (ordenAModificar != null)
-                        {
-                            ordenAModificar.Descripcion = articuloScrapeado;
-                            ordenAModificar.Etiqueta = etiquetaScrapeada;
-                        }
                     }
-                    catch
+                    catch (Exception ex)
                     {
-                        var ordenFallida = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
-                        if (ordenFallida != null)
+                        System.Diagnostics.Debug.WriteLine($"[TAREA 2 ERROR] Falló ID {id}: {ex.Message}");
+                        App.Current.Dispatcher.Invoke(() =>
                         {
-                            ordenFallida.Etiqueta = "Error";
-                            ordenFallida.Descripcion = "Detalle no disponible";
-                        }
+                            var ordenFallida = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
+                            if (ordenFallida != null)
+                            {
+                                ordenFallida.Etiqueta = "Error";
+                                ordenFallida.Descripcion = "Detalle no disponible";
+                            }
+                        });
                     }
 
 
@@ -492,10 +527,13 @@ namespace GITPolyByFabi198.ViewModels
                 }
             }
 
-            var copiaAbiertas = OrdenesAbiertas.ToList();
+            List<OrdenModel> copiaAbiertas;
+            lock (OrdenesAbiertas)
+            {
+                copiaAbiertas = OrdenesAbiertas.ToList();
+            }
 
             await ClasificarYOrdenarTodoElBloqueAsync(copiaAbiertas);
-
             System.Diagnostics.Debug.WriteLine("Clasificación de categorías completada en segundo plano.");
         }
 
@@ -526,7 +564,6 @@ namespace GITPolyByFabi198.ViewModels
             return namePdf; // Contingencia: si no cumple ninguna regla, deja el nombre original
         }
 
-        
         public BuscarOrdenEnListaResult BuscarOrdenEnListas()
         {
 

@@ -1,4 +1,5 @@
-﻿using GITPolyByFabi198.Moldes;
+﻿using Aspose.Pdf.Operators;
+using GITPolyByFabi198.Moldes;
 using HtmlAgilityPack;
 using System;
 using System.Collections.Concurrent;
@@ -30,10 +31,6 @@ namespace GITPolyByFabi198.Services
 
             try
             {
-
-                //_idOrdenMain = idOrden;
-
-
                 string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
                 string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
 
@@ -41,6 +38,12 @@ namespace GITPolyByFabi198.Services
                 doc.LoadHtml(htmlContent);
 
                 var ajaxNode = doc.DocumentNode.SelectSingleNode("//a[contains(@href, '/checkout?id=')]");
+
+                string urlCalculada = ajaxNode != null
+                    ? "https://git.gestionresellers.com.ar" + ajaxNode.GetAttributeValue("href", "")
+                    : urlOrden;
+
+                System.Diagnostics.Debug.WriteLine($"[SCRAPE AJAX] ¿Nodo encontrado?: {ajaxNode != null} | URL: {urlCalculada}");
 
                 OrdenDetails detalles = new OrdenDetails
                 {
@@ -53,33 +56,17 @@ namespace GITPolyByFabi198.Services
                     Notas = "Notas: " + ExtractTdValue(doc, "Notas"),
                     NotasInternas = "Notas Internas:\n" + ExtractTdValue(doc, "Notas Internas"),
                     Etiqueta = await _labelService.CargarEtiquetaOrdenAsync(idOrden),
-                    UrlAjaxCompleta = "https://git.gestionresellers.com.ar" + ajaxNode.GetAttributeValue("href", "")
-
-
+                    UrlAjaxCompleta = urlCalculada
                 };
-
-                /*
-                if (ajaxNode != null)
-                {
-                    string urlAjaxCompleta = 
-                    _urlOrdenOriginal = urlAjaxCompleta;
-                    WebPreview.CoreWebView2.Navigate(urlAjaxCompleta);
-                }
-                else
-                {
-
-                    WebPreview.CoreWebView2.Navigate(urlOrden);
-                }
-                */
 
                 return detalles;
             }
             catch (Exception ex)
             {
-                MessageBox.Show($"Error al cargar la orden {idOrden}: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[ERROR SCRAPING ID {idOrden}]: {ex.Message}");
             }
 
-            return new OrdenDetails();
+            return null;
         }
 
         private string ExtractTdValue(HtmlDocument doc, string headerText)
@@ -119,11 +106,14 @@ namespace GITPolyByFabi198.Services
                     if (root.TryGetProperty("orders", out JsonElement ordersArray) && ordersArray.ValueKind == JsonValueKind.Array)
                     {
                         int cantidadDeOrdenes = ordersArray.GetArrayLength();
-
+                        System.Diagnostics.Debug.WriteLine($"Cantidad de ordenes: {cantidadDeOrdenes}");
 
                         if (cantidadDeOrdenes == 0)
                         {
                             result.HayMasPaginas = false;
+                            result.Ordenes = tempOrdenes;
+
+                            return result;
                         }
 
 
@@ -145,9 +135,6 @@ namespace GITPolyByFabi198.Services
                             string idOrden = ExtraerIdDeActions(actionsHtml);
 
                             tempOrdenes.Add(new OrdenModel { Id = idOrden });
-
-                            // Seteamos el ID en la cola para que la Tarea 2 empiece a morderlo
-                            colaIdsCompartida.Enqueue(idOrden);
                         }
 
                         result.Ordenes = tempOrdenes;
