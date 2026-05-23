@@ -26,7 +26,6 @@ namespace GITPolyByFabi198.ViewModels
         private readonly AuthService _authService = AuthService.Instance;
         private readonly QRService _qrService = new QRService();
         private readonly PrintService _printService = new PrintService();
-        private readonly WebViewService _webviewService = new WebViewService();
         private readonly OrdersService _ordersService = new OrdersService();
         private readonly DispatcherTimer _timerFlexEnVivo;
 
@@ -409,7 +408,7 @@ namespace GITPolyByFabi198.ViewModels
                             if (!OrdenesAbiertas.Any(o => o.Id == ord.Id))
                                 IsExpAbiertasExpanded = true;
                                 OrdenesAbiertas.Add(ord);
-                                ColaIdsParaEnriquecer.Append(ord.Id);
+                                ColaIdsParaEnriquecer.Enqueue(ord.Id);
                         }
                     });
                 }
@@ -651,7 +650,7 @@ namespace GITPolyByFabi198.ViewModels
 
     public class BuscarOrdenEnListaResult
     {
-        public OrdenModel OrdenEncontrada { get; set; }
+        public OrdenModel OrdenEncontrada { get; set; } = new OrdenModel();
         public bool EsAbierta { get; set; }
     }
 }

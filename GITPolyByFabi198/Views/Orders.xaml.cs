@@ -4,6 +4,7 @@ using GITPolyByFabi198.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Threading;
 namespace GITPolyByFabi198.Views
 {
    
@@ -64,86 +65,47 @@ namespace GITPolyByFabi198.Views
                 MessageBox.Show($"Error al inicializar el entorno de navegación: {ex.Message}");
             }
 
+
             WebPreview.SourceChanged += async (s, args) =>
             {
-                await Task.Delay(200);
                 string urlActual = WebPreview.Source?.ToString() ?? "";
-                string urlOriginalAJAX = _viewModel.DetallesActuales.UrlAjaxCompleta;
-                string urlFichaBase = _viewModel.DetallesActuales.UrlOrden;
+                string urlObjetivoAJAX = _viewModel.DetallesActuales?.UrlAjaxCompleta ?? "";
 
-                if (urlActual.Contains("/modulos/sales_orders/so_check_out/so_check_out") && !string.IsNullOrEmpty(urlOriginalAJAX))
+                if (WebViewService.Instance.EvaluarCambioOrigen(urlActual, urlObjetivoAJAX, out string scriptLogin))
                 {
-                    System.Diagnostics.Debug.WriteLine("[WEBVIEW ESCUDO] Redirección de GIT capturada. Nos quedamos acá, orden procesada.");
-                    return;
-                }
-
-                await Task.Delay(200);
-
-                if (_webViewService.OnSourceChanged(WebPreview.Source.ToString(), urlOriginalAJAX))
-                {
-                    System.Diagnostics.Debug.WriteLine("[WEBVIEW] Inyectando credenciales por radar activo...");
-                    await WebPreview.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.scriptInyeccionCompleta(App.PerfilActivo.Username, App.PerfilActivo.Password));
-                
-                } else
-                {
-
-                    if (string.IsNullOrWhiteSpace(urlFichaBase)) return;
-                    if (!Uri.IsWellFormedUriString(urlFichaBase, UriKind.Absolute)) return;
-                    if (urlActual.Equals(urlFichaBase, StringComparison.OrdinalIgnoreCase)) return;
-
-                    System.Diagnostics.Debug.WriteLine($"[WEBVIEW] Redirección de contingencia manual a ficha base: {urlFichaBase}");
-                    WebPreview.CoreWebView2.Navigate(urlFichaBase);
+                    await WebPreview.CoreWebView2.ExecuteScriptAsync(scriptLogin);
                 }
             };
 
             WebPreview.CoreWebView2.NavigationCompleted += async (s, args) =>
             {
-
                 if (!args.IsSuccess) return;
-
-                await Task.Delay(300);
 
                 string urlActual = WebPreview.Source.ToString();
                 string idOrdenActual = _viewModel.DetallesActuales?.Id ?? "";
-                string urlOriginalAJAX = _viewModel.DetallesActuales?.UrlAjaxCompleta ?? "";
-                System.Diagnostics.Debug.WriteLine($"[RADAR LOGIN JS] Resultado de urlActual: {urlActual}");
-                System.Diagnostics.Debug.WriteLine($"[RADAR LOGIN JS] Resultado de urlOriginalAJAX: {urlOriginalAJAX}");
 
-                if (urlActual.Contains("/sales_orders/so_check_out/so_check_out") && !string.IsNullOrEmpty(urlOriginalAJAX))
+                var resultado = WebViewService.Instance.EvaluarCargaCompleta(urlActual, idOrdenActual);
+
+                
+                if (!string.IsNullOrEmpty(resultado.UrlParaRedirigirForzado))
                 {
-                    System.Diagnostics.Debug.WriteLine("[RADAR ESCUDO] 🛡️ Se evitó el cierre automático post-AJAX. Limpiando rastro.");
-
-                    _viewModel.DetallesActuales.UrlAjaxCompleta = null;
-
-                    WebPreview.Focus();
+                    WebPreview.CoreWebView2.Navigate(resultado.UrlParaRedirigirForzado);
                     return;
                 }
 
-                var resultado = WebViewService.Instance.OnNavigationCompleted(urlActual, idOrdenActual);
-
-
                 if (resultado.EsCheckOut)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[RADAR] Cerrando orden de forma legítima: {resultado.IdOrdenAIdCerrar}");
                     _viewModel.CerrarOrdenLocal(resultado.IdOrdenAIdCerrar);
                     return;
                 }
 
                 WebPreview.Focus();
-                try
+                if (!string.IsNullOrEmpty(resultado.ScriptParaInyectar))
                 {
-                    await WebPreview.CoreWebView2.ExecuteScriptAsync("if(document && document.body) document.body.focus();");
-                    if (!string.IsNullOrEmpty(resultado.ScriptParaInyectar))
-                    {
-                        await WebPreview.CoreWebView2.ExecuteScriptAsync(resultado.ScriptParaInyectar);
-                    }
+                    await WebPreview.CoreWebView2.ExecuteScriptAsync(resultado.ScriptParaInyectar);
                 }
-                catch (Exception jsEx)
-                {
-                    System.Diagnostics.Debug.WriteLine($"Error de inyección: {jsEx.Message}");
-                }
-
             };
+
         }
 
 
@@ -226,10 +188,6 @@ namespace GITPolyByFabi198.Views
             }
         }
 
-
-
-        // DE ACA PARA ARRIBA ESTA LIMPIO
-
         private async void SearchForOrderFromDifferentAccess(string idOrden)
         {
 
@@ -247,7 +205,9 @@ namespace GITPolyByFabi198.Views
 
                 if (WebPreview.CoreWebView2 != null && !string.IsNullOrEmpty(resultado.UrlAjaxCompleta))
                 {
-                    _viewModel.ProcesandoBusquedaExterna = true;
+                    WebViewService.Instance.EstadoActual = FlujoWebView.ProcesandoDespachoAutomatico;
+
+                    System.Diagnostics.Debug.WriteLine($"[NEXO] Disparando despacho automatizado para la orden {idOrden}");
                     WebPreview.CoreWebView2.Navigate(resultado.UrlAjaxCompleta);
                 }
             }
@@ -266,17 +226,36 @@ namespace GITPolyByFabi198.Views
             _viewModel.BuscarOrdenesPorTienda();
         }
 
-        private void ConfirmSearchButton_Click(object sender, RoutedEventArgs e)
+        private async void ConfirmSearchButton_Click(object sender, RoutedEventArgs e)
         {
             BuscarOrdenEnListaResult result = _viewModel.BuscarOrdenEnListas();
 
-            if (result.OrdenEncontrada.Id != "")
+            if (result != null && result.OrdenEncontrada != null && !string.IsNullOrEmpty(result.OrdenEncontrada.Id))
             {
+           
                 ListBox listaActiva = result.EsAbierta ? LstAbiertas : LstCerradas;
-                listaActiva.UpdateLayout();
+
+                listaActiva.SelectedItem = result.OrdenEncontrada;
+
                 listaActiva.ScrollIntoView(result.OrdenEncontrada);
-                var listBoxItem = (ListBoxItem)listaActiva.ItemContainerGenerator.ContainerFromItem(result.OrdenEncontrada);
-                listBoxItem?.Focus();
+                listaActiva.UpdateLayout();
+
+                
+                await Dispatcher.InvokeAsync(() =>
+                {
+                    var listBoxItem = (ListBoxItem)listaActiva.ItemContainerGenerator.ContainerFromItem(result.OrdenEncontrada);
+
+                    if (listBoxItem != null)
+                    {
+                        listBoxItem.Focus();
+                        System.Diagnostics.Debug.WriteLine($"[UI] Foco físico asignado con éxito a la orden: {result.OrdenEncontrada.Id}");
+                    }
+                    else
+                    {
+                        listaActiva.Focus();
+                        System.Diagnostics.Debug.WriteLine("[UI Warning] El contenedor visual falló, se dio foco general a la lista.");
+                    }
+                }, DispatcherPriority.Background);
             }
         }
 
@@ -292,8 +271,7 @@ namespace GITPolyByFabi198.Views
         }
 
 
-        
-
+        // OTROS METODOS
         private string ObtenerIdTiendaSeleccionada()
         {
 
@@ -306,5 +284,106 @@ namespace GITPolyByFabi198.Views
             return "";
         }
 
+        private void PropagarScrollMouseWheel(object sender, MouseWheelEventArgs e)
+        {
+            if (Keyboard.Modifiers == ModifierKeys.Shift)
+            {
+                e.Handled = true;
+
+                ListBox listBox = sender as ListBox;
+                if (listBox != null)
+                {
+                    
+                    var scrollViewer = EncontrarChildVisual<ScrollViewer>(listBox);
+                    if (scrollViewer != null)
+                    {
+                        
+                        if (e.Delta > 0)
+                        {
+                            scrollViewer.LineLeft();
+                            scrollViewer.LineLeft();
+                        }
+                        else
+                        {
+                            scrollViewer.LineRight();
+                            scrollViewer.LineRight();
+                        }
+                    }
+                }
+                return;
+            }
+
+            
+            if (!e.Handled)
+            {
+                e.Handled = true;
+                var UIElemento = (UIElement)sender;
+                var padreElemento = System.Windows.Media.VisualTreeHelper.GetParent(UIElemento) as UIElement;
+
+                if (padreElemento != null)
+                {
+                    var eventoClonado = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
+                    {
+                        RoutedEvent = UIElement.MouseWheelEvent,
+                        Source = sender
+                    };
+                    padreElemento.RaiseEvent(eventoClonado);
+                }
+            }
+        }
+
+        private T EncontrarChildVisual<T>(DependencyObject padre) where T : DependencyObject
+        {
+            if (padre == null) return null;
+
+            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(padre); i++)
+            {
+                var hijo = System.Windows.Media.VisualTreeHelper.GetChild(padre, i);
+                if (hijo is T resultado) return resultado;
+
+                var encontrarProfundo = EncontrarChildVisual<T>(hijo);
+                if (encontrarProfundo != null) return encontrarProfundo;
+            }
+            return null;
+        }
+
+        private void TextBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
+        {
+            var textBox = sender as TextBox;
+            if (textBox != null)
+            {
+                if (!textBox.IsKeyboardFocusWithin)
+                {
+                    textBox.Focus();
+                    e.Handled = true; // Permite que el cursor se clave en las letras y te deje pintar
+                }
+            }
+        }
+
+        private void TxtSearchOrder_KeyDown(object sender, KeyEventArgs e)
+        {
+            
+            if (e.Key == Key.Enter)
+            {
+                
+                e.Handled = true;
+
+                
+                SearchOrderButton_Click(SearchOrderButton, new RoutedEventArgs());
+            }
+        }
+
+        private void TxtSearchOrderOnList_KeyDown(object sender, KeyEventArgs e)
+        {
+            
+            if (e.Key == Key.Enter)
+            {
+                
+                e.Handled = true;
+
+                
+                ConfirmSearchButton_Click(SearchOrderOnListButton, new RoutedEventArgs());
+            }
+        }
     }
 }

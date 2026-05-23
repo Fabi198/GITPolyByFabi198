@@ -42,7 +42,7 @@
 
             <StackPanel Orientation="Horizontal">
                 <TextBlock Text="ID Orden:" Foreground="Black" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                <TextBox Name="OrderIdTextBox" Width="180" Height="30" VerticalContentAlignment="Center" Foreground="Black" Text=""/>
+                <TextBox Name="OrderIdTextBox" Width="180" Height="30" VerticalContentAlignment="Center" Foreground="Black" Text="" KeyDown="TxtSearchOrder_KeyDown"/>
                 <Button Name="SearchOrderButton" Click="SearchOrderButton_Click"
                     Width="30" Height="30" 
                         Background="Transparent"
@@ -76,7 +76,7 @@
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
                             <Expander Name="ExpCerradas" Header="Cerradas" Foreground="Black" FontWeight="Bold" IsExpanded="{Binding IsExpCerradasExpanded, Mode=TwoWay}" Margin="0,0,0,10">
-                                <ListBox x:Name="LstCerradas" ItemsSource="{Binding OrdenesCerradas}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}">
+                                <ListBox x:Name="LstCerradas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesCerradas}" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Foreground" Value="Black"/>
@@ -89,11 +89,24 @@
                                             </Style.Triggers>
                                         </Style>
                                     </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
                                 </ListBox>
                             </Expander>
 
                             <Expander Name="ExpAbiertas" Header="Abiertas" Foreground="Black" FontWeight="Bold" IsExpanded="{Binding IsExpAbiertasExpanded, Mode=TwoWay}">
-                                <ListBox x:Name="LstAbiertas" ItemsSource="{Binding OrdenesAbiertas}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}">
+                                <ListBox x:Name="LstAbiertas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesAbiertas}"  Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}">
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Foreground" Value="Black"/>
@@ -106,6 +119,19 @@
                                             </Style.Triggers>
                                         </Style>
                                     </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+                                                IsReadOnly="True" 
+                                                Background="Transparent" 
+                                                BorderThickness="0" 
+                                                Cursor="IBeam"
+                                                Focusable="True"
+                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                                FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                                                PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
                                 </ListBox>
                             </Expander>
                         </StackPanel>
@@ -132,10 +158,11 @@
 
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
                     <TextBlock Text="Buscar:" Foreground="Black" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                    <TextBox Width="100" Height="25" VerticalContentAlignment="Center" Name="TxtBuscarFiltro" Text="{Binding TxtSearchOrderOnList}"/>
+                    <TextBox Width="100" Height="25" VerticalContentAlignment="Center" Name="TxtBuscarFiltro" Text="{Binding TxtSearchOrderOnList}" KeyDown="TxtSearchOrderOnList_KeyDown"/>
                     <Button Width="20" Height="20" 
                 Background="Transparent"
                 Margin="4"
+                Name ="SearchOrderOnListButton"
                 Click="ConfirmSearchButton_Click"
                 BorderBrush="Black" 
                 BorderThickness="1"
@@ -152,7 +179,7 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
                         <Expander Header="TVs y Monitores" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMonitores" ItemsSource="{Binding CatMonitores}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMonitores" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMonitores}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -165,11 +192,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Impresoras" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstImpresoras" ItemsSource="{Binding CatImpresoras}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstImpresoras" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatImpresoras}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -182,11 +222,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Gabinetes" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstGabinetes" ItemsSource="{Binding CatGabinetes}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstGabinetes" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatGabinetes}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -199,11 +252,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Solidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstSolidos" ItemsSource="{Binding CatSolidos}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstSolidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSolidos}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -216,11 +282,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Memorias" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMemorias" ItemsSource="{Binding CatMemorias}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMemorias" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMemorias}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -233,11 +312,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Mouse y Teclados" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMousesTeclados" ItemsSource="{Binding CatMousesTeclados}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMousesTeclados" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMousesTeclados}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -250,11 +342,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Micros" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMicros" ItemsSource="{Binding CatMicros}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMicros" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMicros}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -267,11 +372,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Rigidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstRigidos" ItemsSource="{Binding CatRigidos}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstRigidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatRigidos}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -284,11 +402,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="SDs y Externos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstSdsExternos" ItemsSource="{Binding CatSdsExternos}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstSdsExternos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSdsExternos}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -301,11 +432,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="PCs" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstPcs" ItemsSource="{Binding CatPcs}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstPcs" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatPcs}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -318,11 +462,24 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
 
                         <Expander Header="Miscelaneous" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMiscelaneous" ItemsSource="{Binding CatMiscelaneous}" DisplayMemberPath="TextoCompleto" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
+                            <ListBox x:Name="LstMiscelaneous" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMiscelaneous}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
@@ -335,6 +492,19 @@
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding TextoCompleto, Mode=OneWay}" 
+            IsReadOnly="True" 
+            Background="Transparent" 
+            BorderThickness="0" 
+            Cursor="IBeam"
+            Focusable="True"
+            Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+            PreviewMouseDown="TextBox_PreviewMouseDown"/>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
                     </StackPanel>

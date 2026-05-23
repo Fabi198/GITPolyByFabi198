@@ -121,6 +121,7 @@ namespace GITPolyByFabi198.Services
             {
                 string carpetaDescargas = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
                 string rutaCompletaPdf = System.IO.Path.Combine(carpetaDescargas, $"mercadoenvios_{nombreEtiMain}.pdf");
+                string rutaPdfListoParaImprimir = "";
 
                 // 4. Descargamos el PDF en silencio usando la URL original que ya tenías
                 bool descargaExitosa = await DescargarYGuardarPdfDesdeUrlAsync(urlDescarga, rutaCompletaPdf);
@@ -138,8 +139,8 @@ namespace GITPolyByFabi198.Services
                             
                             System.Diagnostics.Debug.WriteLine($"QR Extraído con éxito: {textoQr}");
 
-                            _googleService.EscribirQREnPlanilla(nombrePestana, idOrdenMain, textoQr);
-
+                            _ = await _googleService.EscribirQREnPlanilla(idTienda, idOrdenMain, textoQr);
+                            rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
                         }
                         else
                         {
@@ -151,7 +152,7 @@ namespace GITPolyByFabi198.Services
                     }
 
 
-                    string rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
+                    rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
 
                     return true;
 

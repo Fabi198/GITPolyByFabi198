@@ -60,11 +60,11 @@ namespace GITPolyByFabi198.Services
 
 
 
-        public async Task<bool> EscribirQREnPlanilla(string nombrePestana, string idOrdenMain, string textoQr)
+        public async Task<bool> EscribirQREnPlanilla(string idTienda, string idOrdenMain, string textoQr)
         {
             try
             {
-                
+                string nombrePestana = await NombrePestana(idTienda);
                 string rangoLectura = $"'{nombrePestana}'!C:C";
 
                 
@@ -123,18 +123,40 @@ namespace GITPolyByFabi198.Services
         }
 
 
-        public string NombrePestana(string idTienda)
+        public async Task<string> NombrePestana(string idTienda)
         {
             string nombrePestana = "";
+            
+
+            var spreadsheetRequest = this.Service.Spreadsheets.Get(_spreadSheetId);
+            var spreadsheetMetadata = await spreadsheetRequest.ExecuteAsync();
+            var todasLasHojas = spreadsheetMetadata.Sheets;
+
+
+
 
             switch (idTienda)
             {
                 case "999":
-                    nombrePestana = DateTime.Now.ToString("dd/MM");
-                    break;
+                    var hojaHoy = todasLasHojas.FirstOrDefault(s => s.Properties.Index == 5);
+
+                    if (hojaHoy == null)
+                    {
+                        throw new Exception("Error de estructura: No se encontró la 6ta pestaña (Index 5) en la planilla de Google.");
+                    }
+
+                    System.Diagnostics.Debug.WriteLine($"[LOGIC] Mapeo Fijo HOY (Index 5) -> Pestaña encontrada: '{hojaHoy.Properties.Title}'");
+                    return hojaHoy.Properties.Title;
                 case "998":
-                    nombrePestana = DateTime.Now.AddDays(1).ToString("dd/MM");
-                    break;
+                    var hojaSiguiente = todasLasHojas.FirstOrDefault(s => s.Properties.Index == 4);
+
+                    if (hojaSiguiente == null)
+                    {
+                        throw new Exception("Error de estructura: No se encontró la 5ta pestaña (Index 4) en la planilla de Google.");
+                    }
+
+                    System.Diagnostics.Debug.WriteLine($"[LOGIC] Mapeo Fijo MAÑANA (Index 4) -> Pestaña encontrada: '{hojaSiguiente.Properties.Title}'");
+                    return hojaSiguiente.Properties.Title;
                 default:
                     throw new Exception("ID de tienda no reconocido para formato de pestaña.");
             }
@@ -147,7 +169,8 @@ namespace GITPolyByFabi198.Services
         {
             List<string> idsAbiertas = new List<string>();
 
-            string rango = $"'{NombrePestana(idTienda)}'!C2:D";
+            string nombrePestana = await NombrePestana(idTienda);
+            string rango = $"'{nombrePestana}'!C2:D";
 
             try
             {
@@ -194,7 +217,7 @@ namespace GITPolyByFabi198.Services
 
                     case System.Net.HttpStatusCode.BadRequest:
                         // El 99% de las veces que la pestaña no existe, Google tira un 400 (Bad Request)
-                        motivoReal = $"ERROR 400: Petición incorrecta. Es muy probable que la pestaña '{NombrePestana(idTienda)}' NO exista en el documento, o el rango 'C2:D' esté mal formateado.\nDetalle de Google: {ex.Error.Message}";
+                        motivoReal = $"ERROR 400: Petición incorrecta. Es muy probable que la pestaña '{nombrePestana}' NO exista en el documento, o el rango 'C2:D' esté mal formateado.\nDetalle de Google: {ex.Error.Message}";
                         break;
 
                     default:
