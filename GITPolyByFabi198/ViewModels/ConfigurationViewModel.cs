@@ -5,6 +5,8 @@ using GITPolyByFabi198.Services;
 using Google.Apis.Sheets.v4.Data;
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Drawing.Printing;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -14,7 +16,7 @@ using System.Windows.Threading;
 
 namespace GITPolyByFabi198.ViewModels
 {
-    partial class ConfigurationViewModel : ObservableObject
+    public partial class ConfigurationViewModel : ObservableObject
     {
 
         private readonly ConfigurationService _configService;
@@ -26,28 +28,44 @@ namespace GITPolyByFabi198.ViewModels
 
         [ObservableProperty]
         private string spreadSheetId = string.Empty;
-        
+
+        [ObservableProperty]
+        private ObservableCollection<string> listaImpresoras = new();
+
+        [ObservableProperty]
+        private string impresoraSeleccionada = string.Empty;
+
 
         public ICommand GuardarCommand { get; }
 
         public ConfigurationViewModel()
         {
             _configService = new ConfigurationService();
-            // Levantamos los valores actuales al iniciar la pantalla
             var configActual = _configService.CargarConfiguracion();
+
             urlPlanilla = configActual.UrlPlanilla;
             spreadSheetId = configActual.SpreadSheetId;
-
+            CargarImpresorasDelSistema();
+            ImpresoraSeleccionada = configActual.ImpresoraEtiquetas;
             GuardarCommand = new RelayCommand(EjecutarGuardado);
 
         }
 
+        private void CargarImpresorasDelSistema()
+        {
+            ListaImpresoras.Clear();
+            foreach (string printer in PrinterSettings.InstalledPrinters)
+            {
+                ListaImpresoras.Add(printer);
+            }
+        }
+
         partial void OnUrlPlanillaChanged(string value)
         {
-            // Si el campo está vacío, limpiamos el ID
+            // Si el campo está vacío, limpiamos el ID usando la propiedad pública
             if (string.IsNullOrWhiteSpace(value))
             {
-                spreadSheetId = string.Empty;
+                SpreadSheetId = string.Empty;
                 return;
             }
 
@@ -60,18 +78,19 @@ namespace GITPolyByFabi198.ViewModels
                     int fin = value.IndexOf("/", inicio);
                     if (fin == -1) fin = value.Length;
 
-                    // Asignamos la propiedad pública. Al cambiar, actualiza el XAML al instante
-                    spreadSheetId = value.Substring(inicio, fin - inicio);
+                    // 🎯 ASIGNAMOS A LA PROPIEDAD PÚBLICA (Con Mayúscula)
+                    // Esto dispara el PropertyChanged automáticamente hacia el XAML
+                    SpreadSheetId = value.Substring(inicio, fin - inicio);
                 }
                 catch
                 {
-                    spreadSheetId = "URL Inválida o Malformada";
+                    SpreadSheetId = "URL Inválida o Malformada";
                 }
             }
             else
             {
                 // Si el operario pega directamente el ID limpio sin la URL
-                spreadSheetId = value.Trim();
+                SpreadSheetId = value.Trim();
             }
         }
 
@@ -81,22 +100,30 @@ namespace GITPolyByFabi198.ViewModels
             {
                 var nuevaConfig = new ConfigurationModel
                 {
-                    UrlPlanilla = this.urlPlanilla?.Trim()
+                    UrlPlanilla = this.urlPlanilla?.Trim(),
+                    SpreadSheetId = this.SpreadSheetId?.Trim(),
+                    ImpresoraEtiquetas = this.ImpresoraSeleccionada
                 };
 
                 _configService.GuardarConfiguracion(nuevaConfig);
 
                 // Actualizamos el ID visual en la pantalla después del cálculo automático
-                spreadSheetId = _configService.CargarConfiguracion().SpreadSheetId;
+                SpreadSheetId = _configService.CargarConfiguracion().SpreadSheetId;
 
-                MessageBox.Show("¡Ajustes guardados con éxito!\nReinicie la aplicación para aplicar los cambios en las listas de Flex.",
+                MessageBox.Show("¡Ajustes guardados con éxito!",
                                 "Configuración", MessageBoxButton.OK, MessageBoxImage.Information);
+                OnGuardadoExitoso?.Invoke();
             }
             catch (Exception ex)
             {
                 MessageBox.Show(ex.Message, "Error al guardar", MessageBoxButton.OK, MessageBoxImage.Error);
             }
         }
+
+
+
+        public delegate void GuardadoExitosoHandler();
+        public event GuardadoExitosoHandler OnGuardadoExitoso;
 
     }
 }

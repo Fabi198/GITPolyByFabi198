@@ -11,6 +11,7 @@ namespace GITPolyByFabi198.Moldes
 
         public string SpreadSheetId { get; set; } = string.Empty;
         public string UrlPlanilla { get; set; } = string.Empty;
+        public string ImpresoraEtiquetas { get; set; } = string.Empty;
 
         public string ExtraerIdDeUrl(string url)
         {

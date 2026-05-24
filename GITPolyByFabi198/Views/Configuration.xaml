@@ -11,7 +11,38 @@
 
     
     <Grid Margin="30">
-        <StackPanel MaxWidth="600" HorizontalAlignment="Left">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+        <Button Click="BtnVolver_Click" 
+                HorizontalAlignment="Left" 
+                VerticalAlignment="Top" 
+                Background="Transparent" 
+                BorderThickness="0" 
+                Cursor="Hand"
+                ToolTip="Volver al Menú Principal">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="ContenedorVolver" Width="40" Height="40">
+                        <Ellipse x:Name="FondoVolver" Fill="#EAEAEA" Opacity="0.6"/>
+                        <TextBlock Text="&#xE72B;" 
+                                   FontFamily="Segoe MDL2 Assets" 
+                                   FontSize="16" 
+                                   Foreground="#4A6572" 
+                                   HorizontalAlignment="Center" 
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="FondoVolver" Property="Fill" Value="#4A6572"/>
+                            <Setter TargetName="FondoVolver" Property="Opacity" Value="0.1"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Button.Template>
+        </Button>
+        <StackPanel MaxWidth="600" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,5,0,0">
 
             <TextBlock Text="Configuración del Sistema" FontSize="20" FontWeight="Bold" Foreground="#4A6572" Margin="0,0,0,5" HorizontalAlignment="Center"/>
             <TextBlock Text="Modifique los parámetros globales de sincronización de datos de Flex." FontSize="12" Foreground="Gray" Margin="0,0,0,25"/>
@@ -25,9 +56,17 @@
             <TextBox Text="{Binding SpreadSheetId, Mode=OneWay}" 
                      Height="32" VerticalContentAlignment="Center" Padding="5" Margin="0,0,0,30"
                      FontSize="12" Background="#EAEAEA" IsReadOnly="True" BorderThickness="0" Foreground="DimGray"/>
+            <TextBlock Text="Impresora de Etiquetas Predeterminada:" FontWeight="SemiBold" Margin="0,0,0,5" Foreground="Black"/>
+            <ComboBox ItemsSource="{Binding ListaImpresoras}" 
+          SelectedItem="{Binding ImpresoraSeleccionada}"
+          Height="32" Padding="8,4" Margin="0,0,0,30" FontSize="12"
+          Background="White" BorderBrush="#4A6572" BorderThickness="1"/>
 
-            <Button Command="{Binding GuardarCommand}" 
-                    Content="Guardar Configuración" 
+
+
+            <Button
+                    Content="Guardar Configuración"
+                    Click="BtnGuardar_Click"
                     Width="180" Height="38" HorizontalAlignment="Center"
                     Background="#4A6572" Foreground="#FAF8F5" FontWeight="Bold" 
                     BorderThickness="0" Cursor="Hand">

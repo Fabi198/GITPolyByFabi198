@@ -83,8 +83,26 @@ namespace GITPolyByFabi198
 
         public void BtnAjustesGlobal_Click(object sender, RoutedEventArgs e)
         {
+
+            ContenedorPerfiles.Visibility = Visibility.Collapsed;
+
+            ContenedorVistas.Content = new GITPolyByFabi198.Views.Configuration();
+            ContenedorVistas.Visibility = Visibility.Visible;
+
+
+            /*
             GridPrincipal.Children.Clear();
             GridPrincipal.Children.Add(new GITPolyByFabi198.Views.Configuration());
+            */
+        }
+
+        public void VolverAlMenuPrincipal()
+        {
+            ContenedorVistas.Content = null;
+            ContenedorVistas.Visibility = Visibility.Collapsed;
+
+            
+            ContenedorPerfiles.Visibility = Visibility.Visible;
         }
     }
 }

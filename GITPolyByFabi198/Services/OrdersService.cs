@@ -1,16 +1,7 @@
-﻿using Aspose.Pdf.Operators;
-using GITPolyByFabi198.Moldes;
+﻿using GITPolyByFabi198.Moldes;
 using HtmlAgilityPack;
-using System;
 using System.Collections.Concurrent;
-using System.Collections.Generic;
-using System.Data;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Input;
 
 namespace GITPolyByFabi198.Services
 {

@@ -21,6 +21,7 @@ namespace GITPolyByFabi198.Services
         private readonly AuthService _authService = AuthService.Instance;
         private readonly GoogleService _googleService = GoogleService.Instance;
         private readonly QRService _qrService = new QRService();
+        private readonly PrintService _printService = new PrintService();
 
         public LabelService()
         {
@@ -153,7 +154,11 @@ namespace GITPolyByFabi198.Services
 
 
                     rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
-
+                    if (rutaPdfListoParaImprimir != "")
+                    {
+                        // Mandar a imprimir la etiqueta recortada
+                        _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
+                    }
                     return true;
 
                 }

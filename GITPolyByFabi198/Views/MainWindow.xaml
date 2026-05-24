@@ -7,102 +7,106 @@
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800">
     <Grid Background="#0F172A" Name="GridPrincipal">
-        <Button Click="BtnAjustesGlobal_Click" 
-                HorizontalAlignment="Right" 
-                VerticalAlignment="Top" 
-                Margin="25" 
-                Background="Transparent" 
-                BorderThickness="0" 
-                Cursor="Hand"
-                ToolTip="Configuración del Sistema">
-            <Button.Template>
-                <ControlTemplate TargetType="Button">
-                    <Grid x:Name="ContenedorIcono" Width="45" Height="45">
-                        <Ellipse x:Name="FondoIcono" Fill="#1E293B" Opacity="0.6"/>
-
-                        <TextBlock Text="&#xE713;" 
-                                   FontFamily="Segoe MDL2 Assets" 
-                                   FontSize="20" 
-                                   Foreground="#94A3B8" 
-                                   HorizontalAlignment="Center" 
-                                   VerticalAlignment="Center"/>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="FondoIcono" Property="Fill" Value="#334155"/>
-                            <Setter TargetName="FondoIcono" Property="Opacity" Value="1"/>
-                            <Setter Property="Foreground" Value="#F9AA33"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Button.Template>
-        </Button>
-        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
-
-            <ItemsControl x:Name="ItemsPerfiles">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <StackPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Button Click="BtnPerfil_Click" Tag="{Binding}" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="15">
-                            <Button.Template>
-                                <ControlTemplate TargetType="Button">
-                                    <StackPanel>
-                                        <Grid Width="160" Height="160">
-
-                                            <Ellipse x:Name="BordeFondo" 
-                                 Stroke="#6366F1" 
-                                 StrokeThickness="3" 
-                                 Width="158" 
-                                 Height="158"/>
-
-                                            <Ellipse Width="146" Height="146">
-                                                <Ellipse.Fill>
-                                                    <ImageBrush ImageSource="{Binding AvatarUrl, TargetNullValue='https://placehold.co/150x150/312e81/ffffff?text=User'}" 
-                                            Stretch="UniformToFill"/>
-                                                </Ellipse.Fill>
-                                            </Ellipse>
-
-                                        </Grid>
-
-                                        <TextBlock Text="{Binding Nombre}" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="20" FontWeight="SemiBold"/>
-                                    </StackPanel>
-
-                                    <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True">
-                                            <Setter TargetName="BordeFondo" Property="Stroke" Value="#FFFFFF"/>
-                                            <Setter TargetName="BordeFondo" Property="Effect">
-                                                <Setter.Value>
-                                                    <DropShadowEffect Color="White" BlurRadius="10" ShadowDepth="0" Opacity="0.6"/>
-                                                </Setter.Value>
-                                            </Setter>
-                                        </Trigger>
-                                    </ControlTemplate.Triggers>
-
-                                </ControlTemplate>
-                            </Button.Template>
-                        </Button>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-
-            <Button Click="BtnAnadirPerfil_Click" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="15">
+        <Grid Name="ContenedorPerfiles" Visibility="Visible">
+            <Button Click="BtnAjustesGlobal_Click" 
+        HorizontalAlignment="Right" 
+        VerticalAlignment="Top" 
+        Margin="25" 
+        Background="Transparent" 
+        BorderThickness="0" 
+        Cursor="Hand"
+        ToolTip="Configuración del Sistema">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
-                        <StackPanel>
-                            <Grid Width="160" Height="160">
-                                <Ellipse Stroke="#334155" StrokeThickness="3" StrokeDashArray="3 3" Width="155" Height="155"/>
-                                <TextBlock Text="+" Foreground="#334155" FontSize="70" FontWeight="Light" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-8,0,0"/>
-                            </Grid>
-                            <TextBlock Text="Añadir" Foreground="#334155" HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="20"/>
-                        </StackPanel>
+                        <Grid x:Name="ContenedorIcono" Width="45" Height="45">
+                            <Ellipse x:Name="FondoIcono" Fill="#1E293B" Opacity="0.6"/>
+
+                            <TextBlock Text="&#xE713;" 
+                           FontFamily="Segoe MDL2 Assets" 
+                           FontSize="20" 
+                           Foreground="#94A3B8" 
+                           HorizontalAlignment="Center" 
+                           VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="FondoIcono" Property="Fill" Value="#334155"/>
+                                <Setter TargetName="FondoIcono" Property="Opacity" Value="1"/>
+                                <Setter Property="Foreground" Value="#F9AA33"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Button.Template>
             </Button>
-        </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+
+                <ItemsControl x:Name="ItemsPerfiles">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <StackPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Click="BtnPerfil_Click" Tag="{Binding}" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="15">
+                                <Button.Template>
+                                    <ControlTemplate TargetType="Button">
+                                        <StackPanel>
+                                            <Grid Width="160" Height="160">
+
+                                                <Ellipse x:Name="BordeFondo" 
+                         Stroke="#6366F1" 
+                         StrokeThickness="3" 
+                         Width="158" 
+                         Height="158"/>
+
+                                                <Ellipse Width="146" Height="146">
+                                                    <Ellipse.Fill>
+                                                        <ImageBrush ImageSource="{Binding AvatarUrl, TargetNullValue='https://placehold.co/150x150/312e81/ffffff?text=User'}" 
+                                    Stretch="UniformToFill"/>
+                                                    </Ellipse.Fill>
+                                                </Ellipse>
+
+                                            </Grid>
+
+                                            <TextBlock Text="{Binding Nombre}" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="20" FontWeight="SemiBold"/>
+                                        </StackPanel>
+
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="BordeFondo" Property="Stroke" Value="#FFFFFF"/>
+                                                <Setter TargetName="BordeFondo" Property="Effect">
+                                                    <Setter.Value>
+                                                        <DropShadowEffect Color="White" BlurRadius="10" ShadowDepth="0" Opacity="0.6"/>
+                                                    </Setter.Value>
+                                                </Setter>
+                                            </Trigger>
+                                        </ControlTemplate.Triggers>
+
+                                    </ControlTemplate>
+                                </Button.Template>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+
+                <Button Click="BtnAnadirPerfil_Click" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="15">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <StackPanel>
+                                <Grid Width="160" Height="160">
+                                    <Ellipse Stroke="#334155" StrokeThickness="3" StrokeDashArray="3 3" Width="155" Height="155"/>
+                                    <TextBlock Text="+" Foreground="#334155" FontSize="70" FontWeight="Light" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-8,0,0"/>
+                                </Grid>
+                                <TextBlock Text="Añadir" Foreground="#334155" HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="20"/>
+                            </StackPanel>
+                        </ControlTemplate>
+                    </Button.Template>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <ContentControl Name="ContenedorVistas" Visibility="Collapsed"/>
     </Grid>
 </Window>
