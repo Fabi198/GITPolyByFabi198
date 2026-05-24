@@ -395,5 +395,25 @@ namespace GITPolyByFabi198.Views
 
             Window.GetWindow(this)?.Close();
         }
+
+        private async void BtnCopiar_Click(object sender, RoutedEventArgs e)
+        {
+
+            if (sender is Button boton && boton.DataContext is OrdenModel orden)
+            {
+                
+                string idOrden = orden.Id;
+
+                if (!string.IsNullOrEmpty(idOrden))
+                {
+                    this.Cursor = Cursors.Wait;
+                    await Task.Delay(1000);
+                    this.Cursor = Cursors.Arrow;
+
+                    _viewModel.IdTiendaSeleccionada = ObtenerIdTiendaSeleccionada();
+                    SearchForOrderFromDifferentAccess(idOrden);
+                }
+            }
+        }
     }
 }
