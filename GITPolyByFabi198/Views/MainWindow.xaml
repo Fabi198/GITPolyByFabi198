@@ -3,10 +3,40 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:GITPolyByFabi198"
+        xmlns:local="clr-namespace:GITPolyByFabi198" xmlns:views="clr-namespace:GITPolyByFabi198.Views"
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800">
-    <Grid Background="#0F172A">
+    <Grid Background="#0F172A" Name="GridPrincipal">
+        <Button Click="BtnAjustesGlobal_Click" 
+                HorizontalAlignment="Right" 
+                VerticalAlignment="Top" 
+                Margin="25" 
+                Background="Transparent" 
+                BorderThickness="0" 
+                Cursor="Hand"
+                ToolTip="Configuración del Sistema">
+            <Button.Template>
+                <ControlTemplate TargetType="Button">
+                    <Grid x:Name="ContenedorIcono" Width="45" Height="45">
+                        <Ellipse x:Name="FondoIcono" Fill="#1E293B" Opacity="0.6"/>
+
+                        <TextBlock Text="&#xE713;" 
+                                   FontFamily="Segoe MDL2 Assets" 
+                                   FontSize="20" 
+                                   Foreground="#94A3B8" 
+                                   HorizontalAlignment="Center" 
+                                   VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="FondoIcono" Property="Fill" Value="#334155"/>
+                            <Setter TargetName="FondoIcono" Property="Opacity" Value="1"/>
+                            <Setter Property="Foreground" Value="#F9AA33"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Button.Template>
+        </Button>
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
 
             <ItemsControl x:Name="ItemsPerfiles">
@@ -73,7 +103,6 @@
                     </ControlTemplate>
                 </Button.Template>
             </Button>
-
         </StackPanel>
     </Grid>
 </Window>

@@ -18,14 +18,21 @@ namespace GITPolyByFabi198.Services
         private static readonly Lazy<GoogleService> _instance = new Lazy<GoogleService>(() => new GoogleService());
         public static GoogleService Instance => _instance.Value;
 
+
+        private readonly ConfigurationService _configService;
         private readonly string _jsonFilePath = "gitpolybyfabi198-a118ca377a08.json";
         private readonly string _applicationName = "GITPolyByFabi198";
-        private string _spreadSheetId = "1selrkU2goUZMMNvQvptRGogtxlDzYDxESmhbaOUgboU";
+        private string _spreadSheetId = "";
 
         public SheetsService Service { get; private set; }
 
         private GoogleService()
         {
+
+            _configService = new ConfigurationService();
+            var config = _configService.CargarConfiguracion();
+            _spreadSheetId = config.SpreadSheetId;
+
             InitializeGoogleSheetsService();
         }
 

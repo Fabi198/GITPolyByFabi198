@@ -2,6 +2,7 @@
 using CommunityToolkit.Mvvm.Input;
 using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
+using Google.Apis.Sheets.v4.Data;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -20,17 +21,12 @@ namespace GITPolyByFabi198.ViewModels
         private string _urlPlanilla;
         private string _spreadSheetId;
 
-        public string UrlPlanilla
-        {
-            get => _urlPlanilla;
-            set { _urlPlanilla = value; OnPropertyChanged(nameof(UrlPlanilla)); }
-        }
+        [ObservableProperty]
+        private string urlPlanilla = string.Empty;
 
-        public string SpreadSheetId
-        {
-            get => _spreadSheetId;
-            set { _spreadSheetId = value; OnPropertyChanged(nameof(SpreadSheetId)); }
-        }
+        [ObservableProperty]
+        private string spreadSheetId = string.Empty;
+        
 
         public ICommand GuardarCommand { get; }
 
@@ -39,11 +35,44 @@ namespace GITPolyByFabi198.ViewModels
             _configService = new ConfigurationService();
             // Levantamos los valores actuales al iniciar la pantalla
             var configActual = _configService.CargarConfiguracion();
-            UrlPlanilla = configActual.UrlPlanilla;
-            SpreadSheetId = configActual.SpreadSheetId;
+            urlPlanilla = configActual.UrlPlanilla;
+            spreadSheetId = configActual.SpreadSheetId;
 
             GuardarCommand = new RelayCommand(EjecutarGuardado);
 
+        }
+
+        partial void OnUrlPlanillaChanged(string value)
+        {
+            // Si el campo está vacío, limpiamos el ID
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                spreadSheetId = string.Empty;
+                return;
+            }
+
+            // Si detecta el patrón de Google Sheets, extrae el ID al vuelo
+            if (value.Contains("/d/"))
+            {
+                try
+                {
+                    int inicio = value.IndexOf("/d/") + 3;
+                    int fin = value.IndexOf("/", inicio);
+                    if (fin == -1) fin = value.Length;
+
+                    // Asignamos la propiedad pública. Al cambiar, actualiza el XAML al instante
+                    spreadSheetId = value.Substring(inicio, fin - inicio);
+                }
+                catch
+                {
+                    spreadSheetId = "URL Inválida o Malformada";
+                }
+            }
+            else
+            {
+                // Si el operario pega directamente el ID limpio sin la URL
+                spreadSheetId = value.Trim();
+            }
         }
 
         private void EjecutarGuardado()
@@ -52,13 +81,13 @@ namespace GITPolyByFabi198.ViewModels
             {
                 var nuevaConfig = new ConfigurationModel
                 {
-                    UrlPlanilla = this.UrlPlanilla?.Trim()
+                    UrlPlanilla = this.urlPlanilla?.Trim()
                 };
 
                 _configService.GuardarConfiguracion(nuevaConfig);
 
                 // Actualizamos el ID visual en la pantalla después del cálculo automático
-                SpreadSheetId = _configService.CargarConfiguracion().SpreadSheetId;
+                spreadSheetId = _configService.CargarConfiguracion().SpreadSheetId;
 
                 MessageBox.Show("¡Ajustes guardados con éxito!\nReinicie la aplicación para aplicar los cambios en las listas de Flex.",
                                 "Configuración", MessageBoxButton.OK, MessageBoxImage.Information);

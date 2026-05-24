@@ -1,4 +1,5 @@
-﻿using System;
+﻿using GITPolyByFabi198.ViewModels;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -18,9 +19,15 @@ namespace GITPolyByFabi198.Views
     
     public partial class Configuration : UserControl
     {
+
+        internal ConfigurationViewModel ViewModel { get; }
+
         public Configuration()
         {
             InitializeComponent();
+
+            ViewModel = new ConfigurationViewModel();
+            this.DataContext = ViewModel;
         }
     }
 }

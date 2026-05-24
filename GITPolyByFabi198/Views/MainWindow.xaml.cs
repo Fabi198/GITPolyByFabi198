@@ -80,5 +80,11 @@ namespace GITPolyByFabi198
             ventanaNewProfile.Show();
             this.Close();
         }
+
+        public void BtnAjustesGlobal_Click(object sender, RoutedEventArgs e)
+        {
+            GridPrincipal.Children.Clear();
+            GridPrincipal.Children.Add(new GITPolyByFabi198.Views.Configuration());
+        }
     }
 }
