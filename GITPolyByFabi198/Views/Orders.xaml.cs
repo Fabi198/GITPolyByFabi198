@@ -385,5 +385,15 @@ namespace GITPolyByFabi198.Views
                 ConfirmSearchButton_Click(SearchOrderOnListButton, new RoutedEventArgs());
             }
         }
+
+        private void BtnLogout_Click(object sender, RoutedEventArgs e)
+        {
+            App.PerfilActivo = null;
+
+            MainWindow mainWindow = new MainWindow();
+            mainWindow.Show();
+
+            Window.GetWindow(this)?.Close();
+        }
     }
 }
