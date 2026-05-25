@@ -105,14 +105,19 @@
                                                     <Setter Property="Foreground" Value="#F9AA33"/>
                                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                                 </Trigger>
+                                                <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                    <Setter Property="Background" Value="#2E7D32"/>
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </ListBox.ItemContainerStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal" Margin="2">
-                                                <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                    <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                                <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                    <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" 
+                                              Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                                 </Button>
                                                 <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
                                                VerticalAlignment="Center"
@@ -135,14 +140,19 @@
                                                     <Setter Property="Foreground" Value="#F9AA33"/>
                                                     <Setter Property="FontWeight" Value="SemiBold"/>
                                                 </Trigger>
+                                                <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                    <Setter Property="Background" Value="#2E7D32"/>
+                                                    <Setter Property="Foreground" Value="White"/>
+                                                </DataTrigger>
                                             </Style.Triggers>
                                         </Style>
                                     </ListBox.ItemContainerStyle>
                                     <ListBox.ItemTemplate>
                                         <DataTemplate>
                                             <StackPanel Orientation="Horizontal" Margin="2">
-                                                <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                    <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                                <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                    <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" 
+                                              Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                                 </Button>
                                                 <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
                                                VerticalAlignment="Center"
@@ -197,6 +207,7 @@
             <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1.5" CornerRadius="8" Background="#E0E0E0" Margin="5,0,10,0" Padding="10">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel>
+
                         <Expander Header="TVs y Monitores" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
                             <ListBox x:Name="LstMonitores" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMonitores}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
                                 <ListBox.ItemContainerStyle>
@@ -208,19 +219,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -238,19 +250,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -268,19 +281,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -298,19 +312,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -328,19 +343,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -358,19 +374,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -388,19 +405,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -418,19 +436,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -448,19 +467,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -478,19 +498,20 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
@@ -508,24 +529,26 @@
                                                 <Setter Property="Foreground" Value="#F9AA33"/>
                                                 <Setter Property="FontWeight" Value="SemiBold"/>
                                             </Trigger>
+                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                                                <Setter Property="Background" Value="#2E7D32"/>
+                                                <Setter Property="Foreground" Value="White"/>
+                                            </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </ListBox.ItemContainerStyle>
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar" Click="BtnCopiar_Click">
-                                                <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" Fill="#4A6572" Stretch="Uniform" Width="11" Height="11"/>
+                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
+                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
                                             </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                           VerticalAlignment="Center"
-                                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
                                         </StackPanel>
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
                         </Expander>
+
                     </StackPanel>
                 </ScrollViewer>
             </Border>

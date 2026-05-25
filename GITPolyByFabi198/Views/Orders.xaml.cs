@@ -4,6 +4,7 @@ using GITPolyByFabi198.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media;
 using System.Windows.Threading;
 namespace GITPolyByFabi198.Views
 {
@@ -19,7 +20,7 @@ namespace GITPolyByFabi198.Views
         private string _idOrdenMain = "";
         private string _nombreEtiMain = "";
         private string _nombrePestanaFlex = "";
-        
+        private bool _ordenCargada = false;
 
 
 
@@ -31,6 +32,7 @@ namespace GITPolyByFabi198.Views
 
             this.Loaded += Orders_Loaded;
             this.Closing += Window_Closing;
+            this.KeyDown += Window_GlobalKeyDown;
         }
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
@@ -48,6 +50,7 @@ namespace GITPolyByFabi198.Views
 
                 await WebPreview.EnsureCoreWebView2Async(null);
 
+                WebPreview.CoreWebView2.ScriptDialogOpening += CoreWebView2_ScriptDialogOpening;
                 var cookiesGIT = AuthService.Instance.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
                 string sessionIdValue = cookiesGIT["session_id"]?.Value;
 
@@ -95,7 +98,7 @@ namespace GITPolyByFabi198.Views
 
                 if (resultado.EsCheckOut)
                 {
-                    _viewModel.CerrarOrdenLocal(resultado.IdOrdenAIdCerrar);
+                    if (_viewModel.CerrarOrdenLocal(resultado.IdOrdenAIdCerrar)) { _ordenCargada = false; }
                     return;
                 }
 
@@ -104,8 +107,22 @@ namespace GITPolyByFabi198.Views
                 {
                     await WebPreview.CoreWebView2.ExecuteScriptAsync(resultado.ScriptParaInyectar);
                 }
+
+                System.Diagnostics.Debug.WriteLine($"[HOTKEY] Orden {idOrdenActual} lista para ser impresa.");
             };
 
+        }
+
+        private void CoreWebView2_ScriptDialogOpening(object sender, Microsoft.Web.WebView2.Core.CoreWebView2ScriptDialogOpeningEventArgs e)
+        {
+            // Si el cartel que se abre es de tipo Confirm (el que tiene Aceptar/Cancelar)
+            if (e.Kind == Microsoft.Web.WebView2.Core.CoreWebView2ScriptDialogKind.Confirm)
+            {
+                // Le mandamos el "Aceptar" de manera automática
+                //e.Accept();
+                // Marcamos el evento como manejado para que el WebView2 no muestre nada en pantalla
+                System.Diagnostics.Debug.WriteLine("[WebView2] Dialogo 'confirm' interceptado y aceptado automáticamente.");
+            }
         }
 
 
@@ -197,6 +214,7 @@ namespace GITPolyByFabi198.Views
 
             if (resultado != null)
             {
+                _ordenCargada = true;
                 _idOrdenMain = resultado.Id;
                 _urlOrdenOriginal = resultado.UrlAjaxCompleta;
                 _viewModel.DetallesActuales = resultado;
@@ -266,7 +284,7 @@ namespace GITPolyByFabi198.Views
             _viewModel.OrdenesAbiertas.Remove(ordenProcesada);
             _viewModel.OrdenesCerradas.Add(ordenProcesada);
 
-
+            _ordenCargada = false;
             _idOrdenMain = null;
         }
 
@@ -407,11 +425,72 @@ namespace GITPolyByFabi198.Views
                 if (!string.IsNullOrEmpty(idOrden))
                 {
                     this.Cursor = Cursors.Wait;
+                    DependencyObject elementoVisual = boton;
+                    while (elementoVisual != null && !(elementoVisual is ListBoxItem))
+                    {
+                        elementoVisual = VisualTreeHelper.GetParent(elementoVisual);
+                    }
                     await Task.Delay(1000);
+                    if (elementoVisual is ListBoxItem itemLista)
+                    {
+                        itemLista.IsSelected = true;
+
+                        itemLista.Focus();
+                    }
                     this.Cursor = Cursors.Arrow;
+
+
 
                     _viewModel.IdTiendaSeleccionada = ObtenerIdTiendaSeleccionada();
                     SearchForOrderFromDifferentAccess(idOrden);
+                }
+            }
+        }
+
+        private void BtnCopiar_MouseEnter(object sender, MouseEventArgs e)
+        {
+            if (sender is Button boton && boton.DataContext is OrdenModel orden)
+            {
+                string textoLargo = orden.TextoCompleto;
+                if (!string.IsNullOrEmpty(textoLargo))
+                {
+                    Clipboard.SetText(textoLargo);
+                }
+            }
+        }
+
+        private async void Window_GlobalKeyDown(object sender, KeyEventArgs e)
+        {
+            // Validamos si se presionó la combinación CTRL + A
+            if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.A)
+            {
+                // Marcamos el evento como manejado para que no interfiera con componentes nativos (como seleccionar texto en un textbox)
+                e.Handled = true;
+
+                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+A detectada.");
+
+                // Solo ejecutamos si la orden terminó de cargar su proceso web
+                if (_ordenCargada)
+                {
+                    // Reutilizamos la lógica del botón pasándole parámetros vacíos de evento
+                    BtnEtiqueta_Click(this, new RoutedEventArgs());
+                }
+                else
+                {
+                    System.Diagnostics.Debug.WriteLine("[HOTKEY Warning] No se puede imprimir: la etiqueta u orden sigue cargando.");
+                }
+            }
+
+            if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.S)
+            {
+                e.Handled = true;
+                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+S detectada para cerrar orden.");
+
+                if (_webViewInicializado && WebPreview.CoreWebView2 != null)
+                {
+                    WebPreview.Focus();
+                    string resultadoScript = await WebPreview.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.scriptCerrarListaDeEmpaque);
+                    System.Diagnostics.Debug.WriteLine($"[JavaScript] Resultado del click: {resultadoScript}");
                 }
             }
         }

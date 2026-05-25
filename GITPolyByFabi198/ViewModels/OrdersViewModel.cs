@@ -151,9 +151,9 @@ namespace GITPolyByFabi198.ViewModels
             }
         }
 
-        public void CerrarOrdenLocal(string idOrden)
+        public bool CerrarOrdenLocal(string idOrden)
         {
-            if (string.IsNullOrEmpty(idOrden)) return;
+            if (string.IsNullOrEmpty(idOrden)) return false;
 
             try
             {
@@ -166,6 +166,7 @@ namespace GITPolyByFabi198.ViewModels
 
                     OrdenesAbiertas.Remove(ordenProcesada);
                     OrdenesCerradas.Add(ordenProcesada);
+                    return true;
                 }
                 else
                 {
@@ -175,6 +176,7 @@ namespace GITPolyByFabi198.ViewModels
                         Id = idOrden,
                         Descripcion = "Orden Cerrada (Contingencia)"
                     });
+                    return true;
                 }
 
                 System.Diagnostics.Debug.WriteLine($"[ViewModel] Orden {idOrden} movida a Cerradas con éxito.");
@@ -182,7 +184,10 @@ namespace GITPolyByFabi198.ViewModels
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[ViewModel Error] Al cerrar orden local: {ex.Message}");
+                return false;
             }
+
+            return false;
         }
 
         public OrdenModel RemoverOrdenDeTodasLasCategorias(string idOrden)

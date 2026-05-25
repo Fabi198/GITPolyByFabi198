@@ -43,7 +43,15 @@ namespace GITPolyByFabi198.Moldes
                         }
                     ";
 
-
+        public static string scriptCerrarListaDeEmpaque = @"
+                (function() {
+                    var boton = document.querySelector('input[type=""submit""][value=""Close Packing List""]');
+                    if (boton) {
+                        boton.click();
+                        return 'Click ejecutado';
+                    }
+                    return 'Botón no encontrado';
+                })();";
 
     }
 }
