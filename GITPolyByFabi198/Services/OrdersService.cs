@@ -66,7 +66,7 @@ namespace GITPolyByFabi198.Services
             return node != null ? node.InnerText.Trim() : "";
         }
 
-        public async Task<List<string>> ObtenerOrdenesFlexAbiertasAsync(string idTienda)
+        public async Task<List<OrderFlex>> ObtenerOrdenesFlexAbiertasAsync(string idTienda)
         {
             return await _googleService.ObtenerOrdenesAbiertas(idTienda);
         }

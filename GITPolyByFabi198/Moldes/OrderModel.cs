@@ -13,6 +13,7 @@ namespace GITPolyByFabi198.Moldes
         private string _id = "";
         private string _etiqueta = "Cargando...";
         private string _descripcion = "Cargando artículo...";
+        private string _tienda = "";
 
         public string Id
         {
@@ -32,7 +33,13 @@ namespace GITPolyByFabi198.Moldes
             set { _descripcion = value; OnPropertyChanged(); OnPropertyChanged(nameof(TextoCompleto)); }
         }
 
-        
+        public string Tienda
+        {
+            get => _tienda;
+            set { _tienda = value; OnPropertyChanged(); OnPropertyChanged(nameof(TextoCompleto)); }
+        }
+
+
         public string TextoCompleto => $"{Id} - {Etiqueta} - {Descripcion}";
 
         public event PropertyChangedEventHandler PropertyChanged;
@@ -40,5 +47,11 @@ namespace GITPolyByFabi198.Moldes
         {
             PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
         }
+    }
+
+    public class OrderFlex
+    {
+        public string id { get; set; }
+        public string tienda { get; set; }
     }
 }

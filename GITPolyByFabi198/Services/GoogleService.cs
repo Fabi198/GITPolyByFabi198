@@ -1,4 +1,5 @@
-﻿using Google.Apis.Auth.OAuth2;
+﻿using GITPolyByFabi198.Moldes;
+using Google.Apis.Auth.OAuth2;
 using Google.Apis.Services;
 using Google.Apis.Sheets.v4;
 using Google.Apis.Sheets.v4.Data;
@@ -172,12 +173,12 @@ namespace GITPolyByFabi198.Services
         }
 
 
-        public async Task<List<string>> ObtenerOrdenesAbiertas(string idTienda)
+        public async Task<List<OrderFlex>> ObtenerOrdenesAbiertas(string idTienda)
         {
-            List<string> idsAbiertas = new List<string>();
+            List<OrderFlex> ordenesAbiertas = new List<OrderFlex>();
 
             string nombrePestana = await NombrePestana(idTienda);
-            string rango = $"'{nombrePestana}'!C2:D";
+            string rango = $"'{nombrePestana}'!C2:J";
 
             try
             {
@@ -199,7 +200,24 @@ namespace GITPolyByFabi198.Services
 
                             if (columnaD_Vacia)
                             {
-                                idsAbiertas.Add(idOrden);
+                                string repartidor = "";
+                                string tienda = "";
+                                if (fila.Count > 4 && fila[4] != null)
+                                {
+                                    tienda = fila[4].ToString().Trim();
+                                    if (fila.Count > 7 && fila[7] != null)
+                                    {
+                                        repartidor = fila[7].ToString().Trim();
+                                        if (repartidor == "Problema") { tienda = "Problema"; }
+                                    }
+                                }
+
+                                
+                                ordenesAbiertas.Add(new OrderFlex
+                                {
+                                    id = idOrden,
+                                    tienda = tienda
+                                });
                             }
                         }
                     }
@@ -240,7 +258,7 @@ namespace GITPolyByFabi198.Services
                 throw new Exception($"Error interno en la aplicación al procesar los datos de Flex: {ex.Message}", ex);
             }
 
-            return idsAbiertas;
+            return ordenesAbiertas;
         }
 
     }

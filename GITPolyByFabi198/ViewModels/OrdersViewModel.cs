@@ -16,8 +16,6 @@ namespace GITPolyByFabi198.ViewModels
 
         private readonly GoogleService _googleService = GoogleService.Instance;
         private readonly AuthService _authService = AuthService.Instance;
-        private readonly QRService _qrService = new QRService();
-        private readonly PrintService _printService = new PrintService();
         private readonly OrdersService _ordersService = new OrdersService();
         private readonly DispatcherTimer _timerFlexEnVivo;
 
@@ -109,25 +107,52 @@ namespace GITPolyByFabi198.ViewModels
 
                 try
                 {
-                    // Consultamos la planilla de Google
-                    List<string> idsPlanilla = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
+                    List<OrderFlex> ordenesFlexPlanilla = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
 
-                    foreach (string id in idsPlanilla)
+                    var idsNuevosHash = ordenesFlexPlanilla.Select(o => o.id).ToHashSet();
+
+                    for (int i = OrdenesAbiertas.Count - 1; i >= 0; i--)
                     {
-                        // 💡 LA CLAVE: Verificamos si este ID ya existe en nuestra colección de la pantalla.
-                        // Reemplazá 'o.Id' por la propiedad real de tu modelo si cambia.
-                        bool yaEstaCargada = OrdenesAbiertas.Any(o => o.Id == id);
+                        string idLocal = OrdenesAbiertas[i].Id;
+
+                        
+                        if (!idsNuevosHash.Contains(idLocal))
+                        {
+                            CerrarOrdenLocal(idLocal);
+                        }
+                    }
+
+
+
+                    foreach (OrderFlex orden in ordenesFlexPlanilla)
+                    {
+                        
+                        bool yaEstaCargada = OrdenesAbiertas.Any(o => o.Id == orden.id);
+                        bool mantieneTienda = OrdenesAbiertas.Any(o => o.Tienda == orden.tienda);
+                        
 
                         if (!yaEstaCargada)
                         {
-                            // 1. Lo agregamos visualmente a la pantalla del operario en tiempo real
+                            IsExpAbiertasExpanded = true;
+                            
                             App.Current.Dispatcher.Invoke(() =>
                             {
-                                OrdenesAbiertas.Add(new OrdenModel { Id = id });
+                                OrdenesAbiertas.Add(new OrdenModel { Id = orden.id, Tienda = orden.tienda });
                             });
 
-                            // 2. Lo metemos a la cola para que Tarea2 lo enriquezca con los datos de la BD
-                            ColaIdsParaEnriquecer.Enqueue(id);
+                            
+                            ColaIdsParaEnriquecer.Enqueue(orden.id);
+                            
+                        } else
+                        {
+                            if (!mantieneTienda)
+                            {
+                                if (orden.tienda == "Problema")
+                                {
+                                    await _googleService.EscribirQREnPlanilla(IdTiendaSeleccionada, orden.id, orden.id);
+                                    CerrarOrdenLocal(orden.id);
+                                }
+                            }
                         }
                     }
 
@@ -259,13 +284,13 @@ namespace GITPolyByFabi198.ViewModels
                         tempImpresoras.Add(orden);
                     else if (desc.Contains("ssd") || desc.Contains("solido") || desc.Contains("sólido"))
                         tempSolidos.Add(orden);
-                    else if (desc.Contains("ddr4") || desc.Contains("ram") || desc.Contains("ddr5"))
+                    else if ((desc.Contains("ddr4") || desc.Contains("ddr5")) && desc.Contains("memoria"))
                         tempMemorias.Add(orden);
                     else if (desc.Contains("monitor") || desc.Contains("tv") || desc.Contains("pantalla") || desc.Contains("televisor"))
                         tempMonitores.Add(orden);
                     else if (desc.Contains("gabinete"))
                         tempGabinetes.Add(orden);
-                    else if (desc.Contains("micro ") || desc.Contains("micro procesador") || desc.Contains("amd") || desc.Contains("intel"))
+                    else if (desc.Contains("micro ") || desc.Contains("micro procesador") || desc.Contains("amd") || desc.Contains("intel") || desc.Contains("micro procesador"))
                         tempMicros.Add(orden);
                     else if (desc.Contains("disco rigido") || desc.Contains("hdd") || desc.Contains("rígido"))
                         tempRigidos.Add(orden);
@@ -316,6 +341,22 @@ namespace GITPolyByFabi198.ViewModels
                 destino.Add(item);
             }
         }
+
+        public void ResetAllList()
+        {
+            OrdenesAbiertas.Clear();
+            CatMonitores.Clear();
+            CatImpresoras.Clear();
+            CatSolidos.Clear();
+            CatMemorias.Clear();
+            CatMousesTeclados.Clear();
+            CatRigidos.Clear();
+            CatSdsExternos.Clear();
+            CatPcs.Clear();
+            CatMiscelaneous.Clear();
+            CatGabinetes.Clear();
+            CatMicros.Clear();
+        }
     
         public async void BuscarOrdenesPorTienda()
         {
@@ -326,25 +367,26 @@ namespace GITPolyByFabi198.ViewModels
             if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
 
-                OrdenesAbiertas.Clear();
+                ResetAllList();
 
                 try
                 {
                     
-                    List<string> idsFlex = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
+                    List<OrderFlex> ordenesFlex = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
 
-                    if (idsFlex.Count > 0)
+                    if (ordenesFlex.Count > 0)
                     {
-                        foreach (string id in idsFlex)
+                        IsExpAbiertasExpanded = true;
+                        foreach (OrderFlex orden in ordenesFlex)
                         {
                             
                             App.Current.Dispatcher.Invoke(() =>
                             {
-                                OrdenesAbiertas.Add(new OrdenModel { Id = id });
+                                OrdenesAbiertas.Add(new OrdenModel { Id = orden.id, Tienda = orden.tienda });
                             });
 
-                            
-                            ColaIdsParaEnriquecer.Enqueue(id);
+                            System.Diagnostics.Debug.WriteLine($"[Flex Ma;ana] Orden: ID: {orden.id}, Tienda: {orden.tienda}");
+                            ColaIdsParaEnriquecer.Enqueue(orden.id);
                         }
 
                         _ = Tarea2_EnriquecerDatosEnFlujoAsync();
@@ -364,8 +406,8 @@ namespace GITPolyByFabi198.ViewModels
 
                 _timerFlexEnVivo.Stop();
 
-                
-                OrdenesAbiertas.Clear();
+
+                ResetAllList();
 
                 _ = Tarea1_DescargarYAgregarPaginasAsync(IdTiendaSeleccionada);
                 _ = Tarea2_EnriquecerDatosEnFlujoAsync();

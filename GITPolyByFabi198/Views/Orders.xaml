@@ -4,10 +4,12 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
+        xmlns:converters="clr-namespace:GITPolyByFabi198.Converters"
         mc:Ignorable="d"
         Title="Orders" Height="450" Width="800">
         <Window.Resources>
             <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+            <converters:ShopToColorConverter x:Key="ShopToColorConverter"/>
         </Window.Resources>
     <Grid Margin="10">
         <Grid.RowDefinitions>
@@ -99,6 +101,7 @@
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Foreground" Value="Black"/>
+                                            <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                             <Style.Triggers>
                                                 <Trigger Property="IsSelected" Value="True">
                                                     <Setter Property="Background" Value="#4A6572"/>
@@ -134,6 +137,7 @@
                                     <ListBox.ItemContainerStyle>
                                         <Style TargetType="ListBoxItem">
                                             <Setter Property="Foreground" Value="Black"/>
+                                            <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                             <Style.Triggers>
                                                 <Trigger Property="IsSelected" Value="True">
                                                     <Setter Property="Background" Value="#4A6572"/>
@@ -213,6 +217,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -244,6 +249,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -275,6 +281,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -306,6 +313,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -337,6 +345,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -368,6 +377,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -399,6 +409,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -430,6 +441,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -461,6 +473,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -492,6 +505,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
@@ -523,6 +537,7 @@
                                 <ListBox.ItemContainerStyle>
                                     <Style TargetType="ListBoxItem">
                                         <Setter Property="Foreground" Value="Black"/>
+                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
                                         <Style.Triggers>
                                             <Trigger Property="IsSelected" Value="True">
                                                 <Setter Property="Background" Value="#4A6572"/>
