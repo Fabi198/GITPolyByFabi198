@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace GITPolyByFabi198.ViewModels
 {
@@ -26,7 +27,9 @@ namespace GITPolyByFabi198.ViewModels
         private bool _procesandoBusquedaExterna = false;
 
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
+        private Dictionary<string, OrdenModel> _ordenesAbiertasPorId = new();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
+        private Dictionary<string, OrdenModel> _ordenesCerradasPorId = new();
         public ObservableCollection<OrdenModel> CatMonitores { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatImpresoras { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatSolidos { get; set; } = new ObservableCollection<OrdenModel>();
@@ -123,25 +126,21 @@ namespace GITPolyByFabi198.ViewModels
                         }
                     }
 
+                    var idsExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Id));
+                    var tiendasExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Tienda));
 
 
                     foreach (OrderFlex orden in ordenesFlexPlanilla)
                     {
-                        
-                        bool yaEstaCargada = OrdenesAbiertas.Any(o => o.Id == orden.id);
-                        bool mantieneTienda = OrdenesAbiertas.Any(o => o.Tienda == orden.tienda);
-                        
+                        bool yaEstaCargada = idsExistentes.Contains(orden.id);
+                        bool mantieneTienda = tiendasExistentes.Contains(orden.tienda);
 
                         if (!yaEstaCargada)
                         {
                             IsExpAbiertasExpanded = true;
-                            
-                            App.Current.Dispatcher.Invoke(() =>
-                            {
-                                OrdenesAbiertas.Add(new OrdenModel { Id = orden.id, Tienda = orden.tienda });
-                            });
-
-                            
+                            var newOrder = new OrdenModel { Id = orden.id, Tienda = orden.tienda };
+                            OrdenesAbiertas.Add(newOrder);
+                            _ordenesAbiertasPorId[orden.id] = newOrder;
                             ColaIdsParaEnriquecer.Enqueue(orden.id);
                             
                         } else
@@ -157,15 +156,10 @@ namespace GITPolyByFabi198.ViewModels
                         }
                     }
 
-                    // Si se agregaron órdenes nuevas a la cola y Tarea2 no está corriendo, podrías reactivarla.
-                    // (Esto depende de cómo controle tu Tarea2 el fin de la cola).
-
                     _ = Tarea2_EnriquecerDatosEnFlujoAsync();
                 }
                 catch (Exception ex)
                 {
-                    // En el timer no clavamos un MessageBox molesto porque interrumpiría al operario.
-                    // Simplemente lo registramos en la consola de depuración.
                     System.Diagnostics.Debug.WriteLine($"[Timer Flex] Error en vivo: {ex.Message}");
                 }
             }
@@ -191,21 +185,23 @@ namespace GITPolyByFabi198.ViewModels
                 {
 
                     OrdenesAbiertas.Remove(ordenProcesada);
+                    _ordenesAbiertasPorId.Remove(ordenProcesada.Id);
                     OrdenesCerradas.Add(ordenProcesada);
+                    _ordenesCerradasPorId[ordenProcesada.Id] = ordenProcesada;
                     return true;
                 }
                 else
                 {
-
-                    OrdenesCerradas.Add(new OrdenModel
+                    var newOrder = new OrdenModel
                     {
                         Id = idOrden,
                         Descripcion = "Orden Cerrada (Contingencia)"
-                    });
+                    };
+                    OrdenesCerradas.Add(newOrder);
+                    _ordenesCerradasPorId[newOrder.Id] = newOrder;
                     return true;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[ViewModel] Orden {idOrden} movida a Cerradas con éxito.");
             }
             catch (Exception ex)
             {
@@ -316,36 +312,38 @@ namespace GITPolyByFabi198.ViewModels
                 var ordGabinetes = tempGabinetes.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
                 var ordMicros = tempMicros.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
 
+                ActualizarColeccion(CatMonitores, ordMonitores);
+                ActualizarColeccion(CatImpresoras, ordImpresoras);
+                ActualizarColeccion(CatSolidos, ordSolidos);
+                ActualizarColeccion(CatMemorias, ordMemorias);
+                ActualizarColeccion(CatMousesTeclados, ordMousesTeclados);
+                ActualizarColeccion(CatRigidos, ordRigidos);
+                ActualizarColeccion(CatSdsExternos, ordSdsExternos);
+                ActualizarColeccion(CatPcs, ordPcs);
+                ActualizarColeccion(CatMiscelaneous, ordMiscelaneous);
+                ActualizarColeccion(CatGabinetes, ordGabinetes);
+                ActualizarColeccion(CatMicros, ordMicros);
                 
-                App.Current.Dispatcher.Invoke(() =>
-                {
-                    ActualizarColeccion(CatMonitores, ordMonitores);
-                    ActualizarColeccion(CatImpresoras, ordImpresoras);
-                    ActualizarColeccion(CatSolidos, ordSolidos);
-                    ActualizarColeccion(CatMemorias, ordMemorias);
-                    ActualizarColeccion(CatMousesTeclados, ordMousesTeclados);
-                    ActualizarColeccion(CatRigidos, ordRigidos);
-                    ActualizarColeccion(CatSdsExternos, ordSdsExternos);
-                    ActualizarColeccion(CatPcs, ordPcs);
-                    ActualizarColeccion(CatMiscelaneous, ordMiscelaneous);
-                    ActualizarColeccion(CatGabinetes, ordGabinetes);
-                    ActualizarColeccion(CatMicros, ordMicros);
-                });
             });
         }
 
         private void ActualizarColeccion(ObservableCollection<OrdenModel> destino, List<OrdenModel> origen)
         {
-            destino.Clear();
-            foreach (var item in origen)
+            Application.Current.Dispatcher.Invoke(() =>
             {
-                destino.Add(item);
-            }
+                destino.Clear();
+
+                foreach (var item in origen)
+                {
+                    destino.Add(item);
+                }
+            });
         }
 
         public void ResetAllList()
         {
             OrdenesAbiertas.Clear();
+            _ordenesAbiertasPorId.Clear();
             CatMonitores.Clear();
             CatImpresoras.Clear();
             CatSolidos.Clear();
@@ -369,6 +367,9 @@ namespace GITPolyByFabi198.ViewModels
             {
 
                 ResetAllList();
+                MostrarProgressBar = true;
+                TxtEstadoCarga = $"Conectando con Flex...";
+                _isScanningTask1Active = true;
 
                 try
                 {
@@ -380,16 +381,12 @@ namespace GITPolyByFabi198.ViewModels
                         IsExpAbiertasExpanded = true;
                         foreach (OrderFlex orden in ordenesFlex)
                         {
-                            
-                            App.Current.Dispatcher.Invoke(() =>
-                            {
-                                OrdenesAbiertas.Add(new OrdenModel { Id = orden.id, Tienda = orden.tienda });
-                            });
-
+                            OrdenesAbiertas.Add(new OrdenModel { Id = orden.id, Tienda = orden.tienda });
                             System.Diagnostics.Debug.WriteLine($"[Flex Ma;ana] Orden: ID: {orden.id}, Tienda: {orden.tienda}");
                             ColaIdsParaEnriquecer.Enqueue(orden.id);
                         }
-
+                        MostrarProgressBar = false;
+                        _isScanningTask1Active = false;
                         _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
                         _timerFlexEnVivo.Start();
@@ -441,16 +438,21 @@ namespace GITPolyByFabi198.ViewModels
 
                 if (result.Ordenes != null && result.Ordenes.Count > 0)
                 {
-                    App.Current.Dispatcher.Invoke(() =>
+
+                    var idsExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Id));
+
+                    foreach (var ord in result.Ordenes)
                     {
-                        foreach (var ord in result.Ordenes)
+
+                        if(!idsExistentes.Contains(ord.Id))
                         {
-                            if (!OrdenesAbiertas.Any(o => o.Id == ord.Id))
-                                IsExpAbiertasExpanded = true;
-                                OrdenesAbiertas.Add(ord);
-                                ColaIdsParaEnriquecer.Enqueue(ord.Id);
+                            IsExpAbiertasExpanded = true;
+                            OrdenesAbiertas.Add(ord);
+                            _ordenesAbiertasPorId[ord.Id] = ord;
+                            ColaIdsParaEnriquecer.Enqueue(ord.Id);
                         }
-                    });
+                            
+                    }
                 }
 
                 await Task.Delay(50);
@@ -473,8 +475,8 @@ namespace GITPolyByFabi198.ViewModels
 
                         var datos = await _ordersService.EnriquecerOrden(id);
 
-                        var orden = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
-                        if (orden != null)
+
+                        if (_ordenesAbiertasPorId.TryGetValue(id, out var orden))
                         {
                             orden.Descripcion = datos.descripcion;
                             orden.Etiqueta = datos.etiqueta;
@@ -484,15 +486,12 @@ namespace GITPolyByFabi198.ViewModels
                     catch (Exception ex)
                     {
                         System.Diagnostics.Debug.WriteLine($"[TAREA 2 ERROR] Falló ID {id}: {ex.Message}");
-                        App.Current.Dispatcher.Invoke(() =>
+
+                        if (_ordenesAbiertasPorId.TryGetValue(id, out var ordenFallida))
                         {
-                            var ordenFallida = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
-                            if (ordenFallida != null)
-                            {
-                                ordenFallida.Etiqueta = "Error";
-                                ordenFallida.Descripcion = "Detalle no disponible";
-                            }
-                        });
+                            ordenFallida.Etiqueta = "Error";
+                            ordenFallida.Descripcion = "Detalle no disponible";
+                        }
                     }
 
 
