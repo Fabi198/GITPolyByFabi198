@@ -1,4 +1,5 @@
-﻿using Google.Apis.Sheets.v4;
+﻿using GITPolyByFabi198.Moldes;
+using Google.Apis.Sheets.v4;
 using Google.Apis.Sheets.v4.Data;
 using HtmlAgilityPack;
 using PdfSharp.Drawing;
@@ -33,7 +34,7 @@ namespace GITPolyByFabi198.Services
 
         public async Task<LabelResult> CargarEtiquetaOrdenAsync(string idOrden)
         {
-            string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={idOrden}";
+            string urlFeeder = $"{UrlModel.EtiquetaOrden}{idOrden}";
 
 
             var formData = new Dictionary<string, string>
@@ -64,7 +65,7 @@ namespace GITPolyByFabi198.Services
 
                         if (aTag != null)
                         {
-                            string urlDescargaEtiqueta = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/" + aTag.GetAttributeValue("href", "");
+                            string urlDescargaEtiqueta = UrlModel.DescargarEtiqueta + aTag.GetAttributeValue("href", "");
                             string contenidoBoton = "";
 
                             Match match = Regex.Match(nombrePdf, @"\d+");
@@ -156,7 +157,6 @@ namespace GITPolyByFabi198.Services
                     rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
                     if (rutaPdfListoParaImprimir != "")
                     {
-                        // Mandar a imprimir la etiqueta recortada
                         _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
                     }
                     return true;
@@ -222,6 +222,33 @@ namespace GITPolyByFabi198.Services
 
             System.Diagnostics.Debug.WriteLine($"[Crop Duro] PDF re-dimensionado a {108}x{220}mm: {rutaPdfRecortado}");
             return rutaPdfRecortado;
+        }
+
+        public string FormatearNombreEtiqueta(string namePdf)
+        {
+            if (string.IsNullOrEmpty(namePdf)) return "Sin Etiqueta";
+
+            string nombreSinExt = System.IO.Path.GetFileNameWithoutExtension(namePdf).ToLower();
+
+            
+            if (nombreSinExt.StartsWith("mercadoenvio"))
+            {
+                if (nombreSinExt.Length >= 4)
+                {
+                    return nombreSinExt.Substring(nombreSinExt.Length - 4);
+                }
+            }
+            
+            else if (nombreSinExt.StartsWith("e") || nombreSinExt.StartsWith("i"))
+            {
+                if (nombreSinExt.Length >= 4)
+                {
+                    
+                    return "E" + nombreSinExt.Substring(nombreSinExt.Length - 4);
+                }
+            }
+
+            return namePdf;
         }
     }
 

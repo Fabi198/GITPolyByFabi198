@@ -168,8 +168,6 @@ namespace GITPolyByFabi198.Services
                 default:
                     throw new Exception("ID de tienda no reconocido para formato de pestaña.");
             }
-
-            return nombrePestana;
         }
 
 

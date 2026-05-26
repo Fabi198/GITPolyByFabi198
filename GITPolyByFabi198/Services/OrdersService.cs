@@ -22,7 +22,7 @@ namespace GITPolyByFabi198.Services
 
             try
             {
-                string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={idOrden}";
+                string urlOrden = $"{UrlModel.BuscarOrden}{idOrden}";
                 string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
 
                 HtmlDocument doc = new HtmlDocument();
@@ -31,7 +31,7 @@ namespace GITPolyByFabi198.Services
                 var ajaxNode = doc.DocumentNode.SelectSingleNode("//a[contains(@href, '/checkout?id=')]");
 
                 string urlCalculada = ajaxNode != null
-                    ? "https://git.gestionresellers.com.ar" + ajaxNode.GetAttributeValue("href", "")
+                    ? UrlModel.BaseUrl + ajaxNode.GetAttributeValue("href", "")
                     : urlOrden;
 
                 System.Diagnostics.Debug.WriteLine($"[SCRAPE AJAX] ¿Nodo encontrado?: {ajaxNode != null} | URL: {urlCalculada}");
@@ -159,6 +159,79 @@ namespace GITPolyByFabi198.Services
                 if (index != -1) return href.Substring(index + 3);
             }
             return "000000";
+        }
+
+        public async Task<(string descripcion, string etiqueta)> EnriquecerOrden(string id)
+        {
+            try
+            {
+                string urlOrden = $"{UrlModel.BuscarOrden}{id}";
+                string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
+
+                HtmlDocument doc = new HtmlDocument();
+                doc.LoadHtml(htmlContent);
+
+                var nodosArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]/td[2]");
+
+                string articuloScrapeado = "Sin descripción";
+
+                if (nodosArticulos != null && nodosArticulos.Count > 0)
+                {
+
+                    articuloScrapeado = System.Net.WebUtility.HtmlDecode(nodosArticulos[0].InnerText.Trim());
+
+
+                    bool tieneMother = false;
+                    bool tieneGabinete = false;
+                    bool tieneRam = false;
+                    bool tieneSolido = false;
+                    bool tieneMicro = false;
+
+
+                    if (nodosArticulos.Count >= 5)
+                    {
+                        foreach (var nodo in nodosArticulos)
+                        {
+                            string nombreArticulo = System.Net.WebUtility.HtmlDecode(nodo.InnerText.Trim()).ToLower();
+
+                            if (nombreArticulo.Contains("mother") || nombreArticulo.Contains("placa madre")) tieneMother = true;
+                            else if (nombreArticulo.Contains("gabinete") || nombreArticulo.Contains("kit gabinete")) tieneGabinete = true;
+                            else if (nombreArticulo.Contains("memoria") || nombreArticulo.Contains("ram")) tieneRam = true;
+                            else if (nombreArticulo.Contains("ssd") || nombreArticulo.Contains("solido") || nombreArticulo.Contains("sólido")) tieneSolido = true;
+                            else if (nombreArticulo.Contains("intel") || nombreArticulo.Contains("amd") || nombreArticulo.Contains("microprocesador") || nombreArticulo.Contains("procesador")) tieneMicro = true;
+                        }
+                    }
+
+
+                    if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
+                    {
+                        articuloScrapeado = "PC";
+                    }
+                }
+
+
+                string etiquetaScrapeada = "Sin Etiqueta";
+                string urlFeeder = $"{UrlModel.EtiquetaOrden}{id}";
+                var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
+
+                string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
+                using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+                {
+                    JsonElement root = jsonDoc.RootElement;
+                    if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
+                    {
+                        string namePdf = docs[0].GetProperty("name").GetString() ?? "";
+                        etiquetaScrapeada = _labelService.FormatearNombreEtiqueta(namePdf);
+                    }
+                }
+
+
+                return (articuloScrapeado, etiquetaScrapeada);
+
+            } catch
+            {
+                return ("Detalle no disponible", "Error");
+            }
         }
     }
 

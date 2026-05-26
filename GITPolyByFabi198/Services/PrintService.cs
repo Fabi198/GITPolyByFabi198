@@ -42,21 +42,15 @@ namespace GITPolyByFabi198.Services
                     return;
                 }
 
-                // 2. Cargamos el documento usando el motor de Pdfium
                 using (var documento = PdfDocument.Load(rutaPdf))
                 {
-                    // 3. Creamos el manejador de impresión nativo de Windows
                     using (var printDocument = documento.CreatePrintDocument())
                     {
-                        // Configuramos destino y quitamos los diálogos de Windows
                         printDocument.PrinterSettings.PrinterName = nombreImpresora;
-                        printDocument.PrintController = new StandardPrintController(); // Mutea el cartel de "Imprimiendo página X..."
+                        printDocument.PrintController = new StandardPrintController();
 
-                        // 🎯 AJUSTES Clave para térmicas/etiquetas:
-                        // Forzamos a que el PDF se ajuste al tamaño físico de la etiqueta de la ticketera
                         printDocument.DefaultPageSettings.Margins = new Margins(0, 0, 0, 0);
 
-                        // Lanzamos la orden directa a la cola de impresión de Windows
                         printDocument.Print();
                     }
                 }

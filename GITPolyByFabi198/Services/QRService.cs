@@ -8,7 +8,7 @@ using System.Threading.Tasks;
 
 namespace GITPolyByFabi198.Services
 {
-    class QRService
+    public class QRService
     {
 
 

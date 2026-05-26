@@ -48,7 +48,6 @@ namespace GITPolyByFabi198.Services
                 if (string.IsNullOrWhiteSpace(rutaOriginal) || !File.Exists(rutaOriginal))
                     return null;
 
-                // 1. Definimos la carpeta de avatares dentro de tu AppData seguro
                 string carpetaAvatares = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                     "GestionResellersDeposito", "Avatares");
@@ -56,28 +55,23 @@ namespace GITPolyByFabi198.Services
                 if (!Directory.Exists(carpetaAvatares))
                     Directory.CreateDirectory(carpetaAvatares);
 
-                // 2. Definimos el nombre fijo del archivo local (ej: perfil_fabi.png)
                 string rutaDestinoLocal = Path.Combine(carpetaAvatares, $"perfil_{username.ToLower()}.png");
 
-                // 3. Levantamos la imagen original de forma eficiente
                 BitmapImage imagenOriginal = new BitmapImage();
                 imagenOriginal.BeginInit();
                 imagenOriginal.UriSource = new Uri(rutaOriginal);
                 imagenOriginal.CacheOption = BitmapCacheOption.OnLoad;
                 imagenOriginal.EndInit();
 
-                // 4. Forzamos el reescalado a BAJA CALIDAD / BAJA RESOLUCIÓN (150x150 px es ideal para el círculo)
                 TransformedBitmap imagenAchicada = new TransformedBitmap();
                 imagenAchicada.BeginInit();
                 imagenAchicada.Source = imagenOriginal;
 
-                // Calculamos la escala matemática en base al tamaño original para clavarlo en 150px
                 double escalaX = 150.0 / imagenOriginal.PixelWidth;
                 double escalaY = 150.0 / imagenOriginal.PixelHeight;
                 imagenAchicada.Transform = new System.Windows.Media.ScaleTransform(escalaX, escalaY);
                 imagenAchicada.EndInit();
 
-                // 5. Guardamos el resultado en formato PNG super comprimido en el disco
                 PngBitmapEncoder encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(imagenAchicada));
 
@@ -86,13 +80,12 @@ namespace GITPolyByFabi198.Services
                     encoder.Save(fs);
                 }
 
-                // Devolvemos la ruta local interna para guardarla en el JSON
                 return rutaDestinoLocal;
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error optimizando avatar: {ex.Message}");
-                return null; // Si algo falla, devolvemos null para que use la genérica
+                return null;
             }
         }
     }

@@ -1,4 +1,5 @@
-﻿using System;
+﻿using GITPolyByFabi198.Moldes;
+using System;
 using System.Collections.Generic;
 using System.Net;
 using System.Net.Http;
@@ -18,7 +19,6 @@ namespace GITPolyByFabi198.Services
         private HttpClient _httpClient;
         private HttpClientHandler _handler;
         private CookieContainer _cookieContainer;
-        private readonly string _host = "git.gestionresellers.com.ar";
 
         private AuthService()
         {
@@ -38,7 +38,7 @@ namespace GITPolyByFabi198.Services
 
             // Configuramos exactamente el mismo User-Agent de tu app de Android
             _httpClient.DefaultRequestHeaders.Clear();
-            _httpClient.DefaultRequestHeaders.Add("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36");
+            _httpClient.DefaultRequestHeaders.Add("User-Agent", UrlModel.UserAgent);
         }
 
         public void InicializarEntorno()
@@ -51,7 +51,7 @@ namespace GITPolyByFabi198.Services
         public async Task<bool> LoginAsync(string username, string password)
         {
             // Apuntamos al endpoint exacto que usás en Android (/login)
-            var loginUrl = "https://git.gestionresellers.com.ar/login";
+            var loginUrl = UrlModel.Login;
 
             var payload = new Dictionary<string, string>
             {
@@ -84,7 +84,7 @@ namespace GITPolyByFabi198.Services
         // Este método emula tu función 'hasSession()' de Android buscando el session_id
         public bool HasSessionActive()
         {
-            Uri uri = new Uri($"https://{_host}");
+            Uri uri = new Uri(UrlModel.BaseUrl);
             CookieCollection cookies = _cookieContainer.GetCookies(uri);
 
             foreach (Cookie cookie in cookies)
@@ -123,7 +123,7 @@ namespace GITPolyByFabi198.Services
 
         public async Task<List<JsonElement>> DescargarTodasLasOrdenesAsync(string tiendaId)
         {
-            string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
+            string urlFeeder = UrlModel.BuscarOrdenes;
             var todasLasOrdenes = new List<JsonElement>();
 
             int paginaActual = 1;

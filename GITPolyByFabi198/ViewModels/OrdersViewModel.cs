@@ -17,6 +17,7 @@ namespace GITPolyByFabi198.ViewModels
         private readonly GoogleService _googleService = GoogleService.Instance;
         private readonly AuthService _authService = AuthService.Instance;
         private readonly OrdersService _ordersService = new OrdersService();
+        private readonly LabelService _labelService = new LabelService();
         private readonly DispatcherTimer _timerFlexEnVivo;
 
         private string _idOrdenMain;
@@ -424,7 +425,7 @@ namespace GITPolyByFabi198.ViewModels
             OrdenesAbiertas.Clear();
             _isScanningTask1Active = true;
 
-            string urlFeeder = "https://git.gestionresellers.com.ar/modulos/sales_orders/so_feeder";
+            string urlFeeder = UrlModel.BuscarOrdenes;
             int paginaActual = 1;
             bool hayMasPaginas = true;
 
@@ -470,75 +471,14 @@ namespace GITPolyByFabi198.ViewModels
                     try
                     {
 
-                        string urlOrden = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/so_check_out?sales_order={id}";
-                        string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
+                        var datos = await _ordersService.EnriquecerOrden(id);
 
-                        HtmlDocument doc = new HtmlDocument();
-                        doc.LoadHtml(htmlContent);
-
-                        var nodosArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]/td[2]");
-
-                        string articuloScrapeado = "Sin descripción";
-
-                        if (nodosArticulos != null && nodosArticulos.Count > 0)
+                        var orden = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
+                        if (orden != null)
                         {
-                            
-                            articuloScrapeado = System.Net.WebUtility.HtmlDecode(nodosArticulos[0].InnerText.Trim());
-
-                            
-                            bool tieneMother = false;
-                            bool tieneGabinete = false;
-                            bool tieneRam = false;
-                            bool tieneSolido = false;
-                            bool tieneMicro = false;
-
-                            
-                            if (nodosArticulos.Count >= 5)
-                            {
-                                foreach (var nodo in nodosArticulos)
-                                {
-                                    string nombreArticulo = System.Net.WebUtility.HtmlDecode(nodo.InnerText.Trim()).ToLower();
-
-                                    if (nombreArticulo.Contains("mother") || nombreArticulo.Contains("placa madre")) tieneMother = true;
-                                    else if (nombreArticulo.Contains("gabinete") || nombreArticulo.Contains("kit gabinete")) tieneGabinete = true;
-                                    else if (nombreArticulo.Contains("memoria") || nombreArticulo.Contains("ram")) tieneRam = true;
-                                    else if (nombreArticulo.Contains("ssd") || nombreArticulo.Contains("solido") || nombreArticulo.Contains("sólido")) tieneSolido = true;
-                                    else if (nombreArticulo.Contains("intel") || nombreArticulo.Contains("amd") || nombreArticulo.Contains("microprocesador") || nombreArticulo.Contains("procesador")) tieneMicro = true;
-                                }
-                            }
-
-                            
-                            if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
-                            {
-                                articuloScrapeado = "PC";
-                            }
+                            orden.Descripcion = datos.descripcion;
+                            orden.Etiqueta = datos.etiqueta;
                         }
-
-
-                        string etiquetaScrapeada = "Sin Etiqueta";
-                        string urlFeeder = $"https://git.gestionresellers.com.ar/modulos/sales_orders/so_check_out/feeder_documents?sales_order={id}";
-                        var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
-
-                        string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
-                        using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
-                        {
-                            JsonElement root = jsonDoc.RootElement;
-                            if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
-                            {
-                                string namePdf = docs[0].GetProperty("name").GetString() ?? "";
-                                etiquetaScrapeada = FormatearNombreEtiqueta(namePdf);
-                            }
-                        }
-
-                        App.Current.Dispatcher.Invoke(() =>
-                        {
-                            var ordenAModificar = OrdenesAbiertas.FirstOrDefault(o => o.Id == id);
-                            if (ordenAModificar != null)
-                            {
-                                ordenAModificar.Descripcion = articuloScrapeado;
-                                ordenAModificar.Etiqueta = etiquetaScrapeada;
-                            }
-                        });
 
                     }
                     catch (Exception ex)
@@ -572,34 +512,6 @@ namespace GITPolyByFabi198.ViewModels
             }
 
             await ClasificarYOrdenarTodoElBloqueAsync(copiaAbiertas);
-            System.Diagnostics.Debug.WriteLine("Clasificación de categorías completada en segundo plano.");
-        }
-
-        private string FormatearNombreEtiqueta(string namePdf)
-        {
-            if (string.IsNullOrEmpty(namePdf)) return "Sin Etiqueta";
-
-            string nombreSinExt = System.IO.Path.GetFileNameWithoutExtension(namePdf).ToLower(); // "mercadoenvio_47085152576"
-
-            // Regla 1: Si empieza con "mercadoenvios" o "mercadoenvio"
-            if (nombreSinExt.StartsWith("mercadoenvio"))
-            {
-                if (nombreSinExt.Length >= 4)
-                {
-                    return nombreSinExt.Substring(nombreSinExt.Length - 4); // Últimos 4 dígitos
-                }
-            }
-            // Regla 2: Si empieza con E o I
-            else if (nombreSinExt.StartsWith("e") || nombreSinExt.StartsWith("i"))
-            {
-                if (nombreSinExt.Length >= 4)
-                {
-                    // "E" + los últimos 4 dígitos
-                    return "E" + nombreSinExt.Substring(nombreSinExt.Length - 4);
-                }
-            }
-
-            return namePdf; // Contingencia: si no cumple ninguna regla, deja el nombre original
         }
 
         public BuscarOrdenEnListaResult BuscarOrdenEnListas()
