@@ -126,14 +126,10 @@ namespace GITPolyByFabi198.ViewModels
                         }
                     }
 
-                    var idsExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Id));
-                    var tiendasExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Tienda));
-
 
                     foreach (OrderFlex orden in ordenesFlexPlanilla)
                     {
-                        bool yaEstaCargada = idsExistentes.Contains(orden.id);
-                        bool mantieneTienda = tiendasExistentes.Contains(orden.tienda);
+                        bool yaEstaCargada = _ordenesAbiertasPorId.ContainsKey(orden.id);
 
                         if (!yaEstaCargada)
                         {
@@ -145,7 +141,7 @@ namespace GITPolyByFabi198.ViewModels
                             
                         } else
                         {
-                            if (!mantieneTienda)
+                            if (_ordenesAbiertasPorId.TryGetValue(orden.id, out var ordenExistente) && ordenExistente.Tienda != orden.tienda)
                             {
                                 if (orden.tienda == "Problema")
                                 {
@@ -369,7 +365,6 @@ namespace GITPolyByFabi198.ViewModels
                 ResetAllList();
                 MostrarProgressBar = true;
                 TxtEstadoCarga = $"Conectando con Flex...";
-                _isScanningTask1Active = true;
 
                 try
                 {
@@ -381,12 +376,13 @@ namespace GITPolyByFabi198.ViewModels
                         IsExpAbiertasExpanded = true;
                         foreach (OrderFlex orden in ordenesFlex)
                         {
-                            OrdenesAbiertas.Add(new OrdenModel { Id = orden.id, Tienda = orden.tienda });
+                            var newOrder = new OrdenModel { Id = orden.id, Tienda = orden.tienda };
+                            OrdenesAbiertas.Add(newOrder);
+                            _ordenesAbiertasPorId[orden.id] = newOrder;
                             System.Diagnostics.Debug.WriteLine($"[Flex Ma;ana] Orden: ID: {orden.id}, Tienda: {orden.tienda}");
                             ColaIdsParaEnriquecer.Enqueue(orden.id);
                         }
                         MostrarProgressBar = false;
-                        _isScanningTask1Active = false;
                         _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
                         _timerFlexEnVivo.Start();
@@ -517,17 +513,26 @@ namespace GITPolyByFabi198.ViewModels
         {
 
             BuscarOrdenEnListaResult result = new BuscarOrdenEnListaResult();
-
             string criterio = _txtSearchOrderOnList.Trim().ToUpper();
-
-            
             bool esBusquedaPorEtiqueta = (criterio.Length == 4);
             result.OrdenEncontrada.Id = "";
 
-            
-            foreach (OrdenModel orden in OrdenesAbiertas)
+            if (!esBusquedaPorEtiqueta)
             {
-                if (esBusquedaPorEtiqueta)
+                if (_ordenesAbiertasPorId.TryGetValue(criterio, out var ordenAbierta))
+                {
+                    result.OrdenEncontrada = ordenAbierta;
+                    result.EsAbierta = true;
+                }
+                else if (_ordenesCerradasPorId.TryGetValue(criterio, out var ordenCerrada))
+                {
+                    result.OrdenEncontrada = ordenCerrada;
+                    result.EsAbierta = false;
+                }
+            }
+            else
+            {
+                foreach (OrdenModel orden in OrdenesAbiertas)
                 {
                     if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
                     {
@@ -536,23 +541,10 @@ namespace GITPolyByFabi198.ViewModels
                         break;
                     }
                 }
-                else
-                {
-                    if (orden.Id.ToUpper().Contains(criterio))
-                    {
-                        result.OrdenEncontrada = orden;
-                        result.EsAbierta = true;
-                        break;
-                    }
-                }
-            }
 
-            
-            if (result.OrdenEncontrada.Id == "")
-            {
-                foreach (OrdenModel orden in OrdenesCerradas)
+                if (string.IsNullOrEmpty(result.OrdenEncontrada.Id))
                 {
-                    if (esBusquedaPorEtiqueta)
+                    foreach (OrdenModel orden in OrdenesCerradas)
                     {
                         if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
                         {
@@ -561,29 +553,14 @@ namespace GITPolyByFabi198.ViewModels
                             break;
                         }
                     }
-                    else
-                    {
-                        if (orden.Id.ToUpper().Contains(criterio))
-                        {
-                            result.OrdenEncontrada = orden;
-                            result.EsAbierta = false;
-                            break;
-                        }
-                    }
                 }
             }
 
-            
-            if (result.OrdenEncontrada.Id != "")
+
+            if (!string.IsNullOrEmpty(result.OrdenEncontrada.Id))
             {
-                if (result.EsAbierta)
-                {
-                    IsExpAbiertasExpanded = true;     
-                }
-                else
-                {
-                    IsExpCerradasExpanded = true;      
-                }
+                if (result.EsAbierta) IsExpAbiertasExpanded = true;
+                else IsExpCerradasExpanded = true;
             }
             else
             {
