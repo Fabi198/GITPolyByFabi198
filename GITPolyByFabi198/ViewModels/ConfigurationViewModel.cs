@@ -62,14 +62,12 @@ namespace GITPolyByFabi198.ViewModels
 
         partial void OnUrlPlanillaChanged(string value)
         {
-            // Si el campo está vacío, limpiamos el ID usando la propiedad pública
             if (string.IsNullOrWhiteSpace(value))
             {
                 SpreadSheetId = string.Empty;
                 return;
             }
 
-            // Si detecta el patrón de Google Sheets, extrae el ID al vuelo
             if (value.Contains("/d/"))
             {
                 try
@@ -78,8 +76,6 @@ namespace GITPolyByFabi198.ViewModels
                     int fin = value.IndexOf("/", inicio);
                     if (fin == -1) fin = value.Length;
 
-                    // 🎯 ASIGNAMOS A LA PROPIEDAD PÚBLICA (Con Mayúscula)
-                    // Esto dispara el PropertyChanged automáticamente hacia el XAML
                     SpreadSheetId = value.Substring(inicio, fin - inicio);
                 }
                 catch
@@ -89,7 +85,6 @@ namespace GITPolyByFabi198.ViewModels
             }
             else
             {
-                // Si el operario pega directamente el ID limpio sin la URL
                 SpreadSheetId = value.Trim();
             }
         }

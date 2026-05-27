@@ -125,7 +125,6 @@ namespace GITPolyByFabi198.Services
                 string rutaCompletaPdf = System.IO.Path.Combine(carpetaDescargas, $"mercadoenvios_{nombreEtiMain}.pdf");
                 string rutaPdfListoParaImprimir = "";
 
-                // 4. Descargamos el PDF en silencio usando la URL original que ya tenías
                 bool descargaExitosa = await DescargarYGuardarPdfDesdeUrlAsync(urlDescarga, rutaCompletaPdf);
 
                 if (descargaExitosa)
@@ -134,7 +133,7 @@ namespace GITPolyByFabi198.Services
                     if (idTienda == "999" || idTienda == "998")
                     {
 
-                        string textoQr = _qrService.ExtraerTextoDelQrDesdeArchivoFisico(rutaCompletaPdf);
+                        string textoQr = await _qrService.ExtraerTextoDelQrDesdeArchivoFisico(rutaCompletaPdf);
 
                         if (!string.IsNullOrEmpty(textoQr))
                         {
@@ -143,6 +142,13 @@ namespace GITPolyByFabi198.Services
 
                             _ = await _googleService.EscribirQREnPlanilla(idTienda, idOrdenMain, textoQr);
                             rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
+                            System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimirFLEX: {rutaPdfListoParaImprimir}");
+                            if (rutaPdfListoParaImprimir != "")
+                            {
+                                _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
+                            }
+
+                            return true;
                         }
                         else
                         {
@@ -155,6 +161,7 @@ namespace GITPolyByFabi198.Services
 
 
                     rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
+                    System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimir: {rutaPdfListoParaImprimir}");
                     if (rutaPdfListoParaImprimir != "")
                     {
                         _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);

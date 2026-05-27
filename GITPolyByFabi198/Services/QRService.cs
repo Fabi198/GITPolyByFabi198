@@ -15,7 +15,7 @@ namespace GITPolyByFabi198.Services
         public QRService() { }
 
 
-        public string ExtraerTextoDelQrDesdeArchivoFisico(string rutaPdf)
+        public async Task<string> ExtraerTextoDelQrDesdeArchivoFisico(string rutaPdf)
         {
 
             try
