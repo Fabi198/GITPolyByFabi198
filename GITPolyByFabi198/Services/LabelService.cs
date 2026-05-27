@@ -152,7 +152,7 @@ namespace GITPolyByFabi198.Services
                         }
                         else
                         {
-                            System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro.");
+                            System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro del mismo.");
                         }
 
 
