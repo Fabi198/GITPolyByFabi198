@@ -279,6 +279,7 @@ namespace GITPolyByFabi198.Views
 
         private void BtnTest_Click(object sender, RoutedEventArgs e)
         {
+            /*
             OrdenModel ordenProcesada = _viewModel.RemoverOrdenDeTodasLasCategorias(_idOrdenMain);
 
             _viewModel.OrdenesAbiertas.Remove(ordenProcesada);
@@ -286,6 +287,8 @@ namespace GITPolyByFabi198.Views
 
             _ordenCargada = false;
             _idOrdenMain = null;
+            */
+            _viewModel.CerrarOrdenLocal(_idOrdenMain);
         }
 
 
@@ -484,13 +487,24 @@ namespace GITPolyByFabi198.Views
             if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.S)
             {
                 e.Handled = true;
-                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+S detectada para cerrar orden.");
+                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+S detectada para cerrar lista de empaque.");
 
                 if (_webViewInicializado && WebPreview.CoreWebView2 != null)
                 {
                     WebPreview.Focus();
                     string resultadoScript = await WebPreview.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.scriptCerrarListaDeEmpaque);
                     System.Diagnostics.Debug.WriteLine($"[JavaScript] Resultado del click: {resultadoScript}");
+                }
+            }
+
+            if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.Z)
+            {
+                e.Handled = true;
+                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+Z detectada para cerrar orden.");
+
+                if (_webViewInicializado && WebPreview.CoreWebView2 != null)
+                {
+                    _viewModel.CerrarOrdenLocal(_idOrdenMain);
                 }
             }
         }

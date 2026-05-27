@@ -121,8 +121,8 @@ namespace GITPolyByFabi198.Services
         {
             try
             {
-                string carpetaDescargas = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-                string rutaCompletaPdf = System.IO.Path.Combine(carpetaDescargas, $"mercadoenvios_{nombreEtiMain}.pdf");
+                string carpetaDescargas = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                string rutaCompletaPdf = Path.Combine(carpetaDescargas, $"mercadoenvios_{nombreEtiMain}.pdf");
                 string rutaPdfListoParaImprimir = "";
 
                 bool descargaExitosa = await DescargarYGuardarPdfDesdeUrlAsync(urlDescarga, rutaCompletaPdf);
