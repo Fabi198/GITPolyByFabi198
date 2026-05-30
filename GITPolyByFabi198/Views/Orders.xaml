@@ -591,7 +591,7 @@
                         </StackPanel>
 
                         <Button x:Name="BtnEtiqueta" Click="BtnEtiqueta_Click" Grid.Column="1" Content="{Binding DetallesActuales.Etiqueta.NumeroEtiqueta}" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black"/>
-                        <Button x:Name="BtnTest" Click="BtnTest_Click" Grid.Column="1" Content="Probar cerrar" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black" Margin="0,30,0,0"/>
+                        <Button x:Name="BtnTest" Click="BtnTest_Click" Grid.Column="1" Content="Cerrar Orden" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black" Margin="0,30,0,0"/>
                     </Grid>
 
                     <Border Grid.Row="1" BorderBrush="Black" BorderThickness="2" CornerRadius="8" Background="#D5D5D5">

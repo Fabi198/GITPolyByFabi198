@@ -1,17 +1,18 @@
 # GITPolyByFabi198
 
-Aplicación de escritorio desarrollada en **WPF + .NET 8** orientada a la gestión, monitoreo y automatización de órdenes técnicas/logísticas, con integración a Google Sheets, generación de etiquetas y sincronización dinámica de datos.
+Aplicación de escritorio desarrollada en **WPF + .NET 8** orientada a la gestión, monitoreo y **automatización** del preparado de pedidos de Mercado Libre, con integración a Google Sheets, para el apartado de Flex, generación de etiquetas e impresion de las mismas y sincronización dinámica de datos.
+
+**Todo lo que antes requeria 4 aplicaciones, 3 entornos y 2 sistemas, en 1 solo lugar.**
 
 ---
 
 ## 🚀 Características
 
-* 📦 Gestión de órdenes abiertas y cerradas
+* 📦 Gestión de órdenes
 * 🔍 Búsqueda por ID y etiquetas
 * 🗂️ Clasificación automática por categorías
 * ⚡ Actualización dinámica en tiempo real
 * 🖨️ Generación e impresión de etiquetas
-* 📄 Manejo y visualización de PDFs
 * 🌐 Integración con Google Sheets
 * 🔗 Automatización mediante WebView2
 * 📱 Interfaz WPF moderna basada en MVVM
@@ -37,10 +38,10 @@ Aplicación de escritorio desarrollada en **WPF + .NET 8** orientada a la gesti�
 ## 📸 Screenshots
 
 <p align="center">
-  <img src="https://placehold.co/260x160?text=Orders+View" width="250">
-  <img src="https://placehold.co/260x160?text=Categories" width="250">
-  <img src="https://placehold.co/260x160?text=Configuration" width="250">
-  <img src="https://placehold.co/260x160?text=Labels" width="250">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_mallweb.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Order_full_view.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Main_screen.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Config_screen.png" width="750">
 </p>
 
 ---
@@ -85,15 +86,18 @@ dotnet run
 
 ---
 
-## 📡 Integraciones
+## 📡 Integraciones y librerias
 
 La aplicación trabaja con múltiples servicios y herramientas externas:
 
-* Google Sheets
-* PDFs
-* WebView2
-* Generación de etiquetas
-* QR / códigos de barras
+* Google Sheets  by <a href="https://github.com/googleapis/google-api-dotnet-client">Google.Apis.Sheets</a>
+* HTML by <a href="https://html-agility-pack.net/">HtmlAgilityPack</a>
+* Recorte y generación de PDFs by <a href="https://docs.pdfsharp.net/">PdfSharp</a>
+* Impresión de PDFs by <a href="https://github.com/Bluegrams/PdfiumViewer">PdfiumViewer</a>
+* WebView2 by <a href="https://learn.microsoft.com/es-mx/microsoft-edge/webview2/landing/">Microsoft.Web.WebView2</a>
+* Lector QR by <a href="https://ironsoftware.com/">IronBarCode</a>
+* Json by <a href="https://www.newtonsoft.com/json">Newtonsoft.Json</a>
+* MVVM by <a href="https://github.com/CommunityToolkit/dotnet">CommunityToolkit.Mvvm</a>
 
 ---
 
@@ -103,8 +107,8 @@ El proyecto incorpora optimizaciones para evitar cuellos de botella en búsqueda
 
 * `Dictionary<string, OrdenModel>` para lookup rápido
 * `HashSet<string>` para validaciones eficientes
-* reducción de búsquedas lineales repetidas
-* actualización dinámica de colecciones
+* Reducción de búsquedas lineales repetidas
+* Actualización dinámica de colecciones
 
 También se contemplan restricciones de threading propias de WPF (`Dispatcher` + `ObservableCollection`).
 

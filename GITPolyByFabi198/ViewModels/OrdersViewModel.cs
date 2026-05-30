@@ -386,6 +386,11 @@ namespace GITPolyByFabi198.ViewModels
                         _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
                         _timerFlexEnVivo.Start();
+                    } else
+                    {
+                        TxtEstadoCarga = $"Al dia con Flex!";
+                        await Task.Delay(3000);
+                        MostrarProgressBar = false;
                     }
                 }
                 catch (Exception ex)

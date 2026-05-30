@@ -49,6 +49,7 @@ namespace GITPolyByFabi198.Services
             }
             catch (Exception ex)
             {
+                MessageBox.Show($"[Error PdfBarcodeReader] Falló la lectura: {ex.Message}");
                 System.Diagnostics.Debug.WriteLine($"[Error PdfBarcodeReader] Falló la lectura: {ex.Message}");
             }
 
@@ -85,6 +86,7 @@ namespace GITPolyByFabi198.Services
             }
             catch (Exception ex)
             {
+                MessageBox.Show($"Error al deformar el JSON: {ex.Message}");
                 System.Diagnostics.Debug.WriteLine($"Error al deformar el JSON: {ex.Message}");
                 return jsonCrudoFromIron;
             }

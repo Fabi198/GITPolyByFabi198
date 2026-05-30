@@ -121,8 +121,8 @@ namespace GITPolyByFabi198.Services
         {
             try
             {
-                string carpetaDescargas = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
-                string rutaCompletaPdf = System.IO.Path.Combine(carpetaDescargas, $"mercadoenvios_{nombreEtiMain}.pdf");
+                string carpetaDescargas = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
+                string rutaCompletaPdf = Path.Combine(carpetaDescargas, $"mercadoenvios_{nombreEtiMain}.pdf");
                 string rutaPdfListoParaImprimir = "";
 
                 bool descargaExitosa = await DescargarYGuardarPdfDesdeUrlAsync(urlDescarga, rutaCompletaPdf);
@@ -141,17 +141,18 @@ namespace GITPolyByFabi198.Services
                             System.Diagnostics.Debug.WriteLine($"QR Extraído con éxito: {textoQr}");
 
                             _ = await _googleService.EscribirQREnPlanilla(idTienda, idOrdenMain, textoQr);
+                            
+                            return true;
+                        }
+                        else
+                        {
                             rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
                             System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimirFLEX: {rutaPdfListoParaImprimir}");
                             if (rutaPdfListoParaImprimir != "")
                             {
                                 _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
                             }
-
-                            return true;
-                        }
-                        else
-                        {
+                            MessageBox.Show("Se descargó el PDF pero no se pudo leer ningún QR adentro del mismo.");
                             System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro del mismo.");
                         }
 
