@@ -95,7 +95,7 @@ La aplicación trabaja con múltiples servicios y herramientas externas:
 * Recorte y generación de PDFs by <a href="https://docs.pdfsharp.net/">PdfSharp</a>
 * Impresión de PDFs by <a href="https://github.com/Bluegrams/PdfiumViewer">PdfiumViewer</a>
 * WebView2 by <a href="https://learn.microsoft.com/es-mx/microsoft-edge/webview2/landing/">Microsoft.Web.WebView2</a>
-* Lector QR by <a href="https://ironsoftware.com/">IronBarCode</a>
+* Lector QR by <a href="https://github.com/micjahn/ZXing.Net"/>ZXing</a>
 * Json by <a href="https://www.newtonsoft.com/json">Newtonsoft.Json</a>
 * MVVM by <a href="https://github.com/CommunityToolkit/dotnet">CommunityToolkit.Mvvm</a>
 
