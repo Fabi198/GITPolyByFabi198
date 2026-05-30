@@ -1,10 +1,13 @@
-﻿using IronBarCode;
+﻿using PdfiumViewer;
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using ZXing;
+using ZXing.Windows.Compatibility;
 
 namespace GITPolyByFabi198.Services
 {
@@ -20,21 +23,27 @@ namespace GITPolyByFabi198.Services
 
             try
             {
-                
-                var pdfDocument = BarcodeReader.ReadPdf(rutaPdf);
 
-                if (pdfDocument == null) return null;
-
-                
-                foreach (var barcode in pdfDocument)
+                using (var documento = PdfDocument.Load(rutaPdf))
                 {
-                    
-                    if (barcode.BarcodeType == BarcodeEncoding.QRCode)
+                    using (var imagenPagina = documento.Render(0, 300, 300, PdfRenderFlags.CorrectFromDpi))
                     {
-                        System.Diagnostics.Debug.WriteLine($"[Lector exitoso] Contenido del QR: {barcode.Text}");
+                        using (var bitmap = new Bitmap(imagenPagina))
+                        {
+                            var lector = new BarcodeReader
+                            {
+                                AutoRotate = true,
+                                Options = new ZXing.Common.DecodingOptions
+                                {
+                                    PossibleFormats = new[] { BarcodeFormat.QR_CODE },
+                                    TryHarder = true
+                                }
+                            };
 
-                        
-                        return ConvertirJsonAlFormatoPistola(barcode.Text);
+                            var resultado = lector.Decode(bitmap);
+
+                            return resultado != null ? resultado.Text : "No se encontró ningún código QR.";
+                        }
                     }
                 }
             }
