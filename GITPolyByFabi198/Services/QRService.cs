@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
+using System.Windows;
 using ZXing;
 using ZXing.Windows.Compatibility;
 
@@ -42,7 +43,7 @@ namespace GITPolyByFabi198.Services
 
                             var resultado = lector.Decode(bitmap);
 
-                            return resultado != null ? resultado.Text : "No se encontró ningún código QR.";
+                            return resultado != null ? ConvertirJsonAlFormatoPistola(resultado.Text) : "No se encontró ningún código QR.";
                         }
                     }
                 }
