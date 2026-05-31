@@ -141,21 +141,19 @@ namespace GITPolyByFabi198.Services
                             System.Diagnostics.Debug.WriteLine($"QR Extraído con éxito: {textoQr}");
 
                             _ = await _googleService.EscribirQREnPlanilla(idTienda, idOrdenMain, textoQr);
-                            
-                            return true;
                         }
                         else
                         {
-                            rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
-                            System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimirFLEX: {rutaPdfListoParaImprimir}");
-                            if (rutaPdfListoParaImprimir != "")
-                            {
-                                _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
-                            }
                             MessageBox.Show("Se descargó el PDF pero no se pudo leer ningún QR adentro del mismo.");
                             System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro del mismo.");
                         }
 
+                        rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
+                        System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimirFLEX: {rutaPdfListoParaImprimir}");
+                        if (rutaPdfListoParaImprimir != "")
+                        {
+                            _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
+                        }
 
                         return true;
                     }
