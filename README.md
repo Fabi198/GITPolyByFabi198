@@ -40,7 +40,7 @@ Aplicaci√≥n de escritorio desarrollada en **WPF + .NET 8** orientada a la gesti√
 <p align="center">
   <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_mallweb.png" width="750">
   <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Order_full_view.png" width="750">
-  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Order_flex.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_flex.png" width="750">
   <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Main_screen.png" width="750">
   <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Config_screen.png" width="750">
 </p>
