@@ -173,21 +173,34 @@ namespace GITPolyByFabi198.ViewModels
 
             try
             {
+                OrdenModel ordenProcesada = null;
 
-                OrdenModel ordenProcesada = RemoverOrdenDeTodasLasCategorias(idOrden);
+                // 1. Intentamos obtener la orden directamente del diccionario (RÁPIDO)
+                if (_ordenesAbiertasPorId.TryGetValue(idOrden, out var ordenExistente))
+                {
+                    ordenProcesada = ordenExistente;
 
+                    // La removemos de las colecciones principales
+                    OrdenesAbiertas.Remove(ordenProcesada);
+                    _ordenesAbiertasPorId.Remove(idOrden);
+                }
 
+                // 2. Limpiamos las listas de categorías por ID
+                bool seBorroDeCategorias = RemoverOrdenDeTodasLasCategorias(idOrden);
+
+                // 3. Manejo del flujo según si encontramos la orden o entramos en contingencia
                 if (ordenProcesada != null)
                 {
-
-                    OrdenesAbiertas.Remove(ordenProcesada);
-                    _ordenesAbiertasPorId.Remove(ordenProcesada.Id);
+                    // Si no estaba en el diccionario principal pero sí en las categorías, la orden sigue siendo válida
                     OrdenesCerradas.Add(ordenProcesada);
                     _ordenesCerradasPorId[ordenProcesada.Id] = ordenProcesada;
                     return true;
                 }
                 else
                 {
+                    // Caso de contingencia: No estaba en el diccionario abierto
+                    System.Diagnostics.Debug.WriteLine($"[ViewModel Warning] Orden no encontrada en abiertos. Contingencia para IdOrden: {idOrden}");
+
                     var newOrder = new OrdenModel
                     {
                         Id = idOrden,
@@ -197,7 +210,6 @@ namespace GITPolyByFabi198.ViewModels
                     _ordenesCerradasPorId[newOrder.Id] = newOrder;
                     return true;
                 }
-
             }
             catch (Exception ex)
             {
@@ -208,33 +220,37 @@ namespace GITPolyByFabi198.ViewModels
             return false;
         }
 
-        public OrdenModel RemoverOrdenDeTodasLasCategorias(string idOrden)
+        public bool RemoverOrdenDeTodasLasCategorias(string idOrden)
         {
 
+            if (string.IsNullOrEmpty(idOrden)) return false;
+
             var listasCategorias = new List<ObservableCollection<OrdenModel>> {
-                CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
+                 CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
                 CatMousesTeclados, CatRigidos, CatSdsExternos, CatPcs,
                 CatGabinetes, CatMicros, CatMiscelaneous
-    };
+            };
 
-            OrdenModel ordenEncontrada = null;
-
+            bool encontradaYEliminada = false;
 
             foreach (var lista in listasCategorias)
             {
-                
                 if (lista == null) continue;
 
-                var item = lista.FirstOrDefault(o => o.Id == idOrden);
+                // Buscamos ignorando mayúsculas/minúsculas y espacios fantasmas
+                var item = lista.FirstOrDefault(o => o.Id?.Trim().Equals(idOrden.Trim(), StringComparison.OrdinalIgnoreCase) == true);
+
                 if (item != null)
                 {
-                    ordenEncontrada = item;
                     lista.Remove(item);
+                    encontradaYEliminada = true;
+                    // Si estás 100% seguro de que una orden solo puede estar en UNA categoría, 
+                    // podés dejar el 'break;' acá. Si no, quitalo para que limpie todo.
                     break;
                 }
             }
 
-            return ordenEncontrada;
+            return encontradaYEliminada;
         }
 
         public async Task<OrdenDetails> BuscarOrden(string idOrden, bool _webViewInicializado)
@@ -271,7 +287,7 @@ namespace GITPolyByFabi198.ViewModels
 
                     string desc = orden.Descripcion.ToLower();
 
-                    if (desc.Contains("mouse") || desc.Contains("teclado") || desc.Contains("kit teclado") || desc.Contains("auricular") || desc.Contains("webcam"))
+                    if (desc.Contains("mouse") || desc.Contains("teclado") || desc.Contains("kit teclado") || desc.Contains("auricular") || desc.Contains("webcam") || desc.Contains("cámara"))
                         tempMousesTeclados.Add(orden);
                     else if (desc.Contains("impresora") || desc.Contains("multifuncion"))
                         tempImpresoras.Add(orden);
