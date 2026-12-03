@@ -10,9 +10,8 @@ namespace GITPolyByFabi198.Moldes
     {
         public string Nombre { get; set; }
         public string AvatarUrl { get; set; }
-
         public string Username { get; set; }
-
         public string Password { get; set; }
+        public bool EsBetaTester { get; set; }
     }
 }

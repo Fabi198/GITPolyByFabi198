@@ -8,7 +8,6 @@ namespace GITPolyByFabi198.Moldes
 {
     public static class JSInjectionModel
     {
-
         public static string scriptInyeccionCompleta(string userSeguro, string passSegura)
         {
             return $@"
@@ -30,7 +29,7 @@ namespace GITPolyByFabi198.Moldes
                                 }}
                             }}
                             intentos++;
-                            if(intentos > 10) clearInterval(inter); // Aborta si pasa mucho tiempo
+                            if(intentos > 10) clearInterval(inter);
                         }}, 100);
                     }})();";
         }
@@ -38,13 +37,16 @@ namespace GITPolyByFabi198.Moldes
         public static string scriptAutoSelection = @"
                         var cb = document.getElementById('auto_select');
                         if (cb) {
-                            cb.checked = true; // Pasamos el IF de la función
-                            auto_select();      // Disparamos el motor nativo del laburo
+                            cb.checked = true;
+                            auto_select();
                         }
                     ";
 
         public static string scriptCerrarListaDeEmpaque = @"
                 (function() {
+                    // Anulamos el cartel nativo confirm() para que acepte automáticamente sin pedir Enter
+                    window.confirm = function() { return true; };
+
                     var boton = document.querySelector('input[type=""submit""][value=""Close Packing List""]');
                     if (boton) {
                         boton.click();
@@ -52,6 +54,5 @@ namespace GITPolyByFabi198.Moldes
                     }
                     return 'Botón no encontrado';
                 })();";
-
     }
 }

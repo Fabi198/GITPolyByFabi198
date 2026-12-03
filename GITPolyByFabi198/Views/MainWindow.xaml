@@ -6,6 +6,11 @@
         xmlns:local="clr-namespace:GITPolyByFabi198" xmlns:views="clr-namespace:GITPolyByFabi198.Views"
         mc:Ignorable="d"
         Title="MainWindow" Height="450" Width="800">
+    <Window.Resources>
+        <!-- Converter para controlar la visualización de la marca de Beta Tester -->
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+    </Window.Resources>
+
     <Grid Background="#0F172A" Name="GridPrincipal">
         <Grid Name="ContenedorPerfiles" Visibility="Visible">
             <Button Click="BtnAjustesGlobal_Click" 
@@ -53,20 +58,37 @@
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <StackPanel>
+                                            <!-- Encapsulamos el contenido del avatar en un Grid para superponer elementos -->
                                             <Grid Width="160" Height="160">
 
                                                 <Ellipse x:Name="BordeFondo" 
-                         Stroke="#6366F1" 
-                         StrokeThickness="3" 
-                         Width="158" 
-                         Height="158"/>
+                                                         Stroke="#6366F1" 
+                                                         StrokeThickness="3" 
+                                                         Width="158" 
+                                                         Height="158"/>
 
                                                 <Ellipse Width="146" Height="146">
                                                     <Ellipse.Fill>
                                                         <ImageBrush ImageSource="{Binding AvatarUrl, TargetNullValue='https://placehold.co/150x150/312e81/ffffff?text=User'}" 
-                                    Stretch="UniformToFill"/>
+                                                                    Stretch="UniformToFill"/>
                                                     </Ellipse.Fill>
                                                 </Ellipse>
+
+                                                <!-- Sello Beta Tester arriba a la derecha, inclinado, superpuesto -->
+                                                <Image Source="pack://application:,,,/Assets/beta_tester.png"
+       Panel.ZIndex="10"
+       Width="108"
+       Height="108"
+       Stretch="Uniform"
+       HorizontalAlignment="Right"
+       VerticalAlignment="Top"
+       Margin="0,-24,-20,0"
+       RenderTransformOrigin="0.5,0.5"
+       Visibility="{Binding EsBetaTester, Converter={StaticResource BoolToVis}}">
+                                                    <Image.RenderTransform>
+                                                        <RotateTransform Angle="15"/>
+                                                    </Image.RenderTransform>
+                                                </Image>
 
                                             </Grid>
 

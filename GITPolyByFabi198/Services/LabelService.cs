@@ -1,14 +1,10 @@
 ﻿using GITPolyByFabi198.Moldes;
-using Google.Apis.Sheets.v4;
-using Google.Apis.Sheets.v4.Data;
 using HtmlAgilityPack;
 using PdfSharp.Drawing;
 using PdfSharp.Pdf.IO;
 using System;
 using System.Collections.Generic;
 using System.IO;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -18,7 +14,6 @@ namespace GITPolyByFabi198.Services
 {
     public class LabelService
     {
-
         private readonly AuthService _authService = AuthService.Instance;
         private readonly GoogleService _googleService = GoogleService.Instance;
         private readonly QRService _qrService = new QRService();
@@ -26,16 +21,11 @@ namespace GITPolyByFabi198.Services
 
         public LabelService()
         {
-
         }
-
-
-
 
         public async Task<LabelResult> CargarEtiquetaOrdenAsync(string idOrden)
         {
             string urlFeeder = $"{UrlModel.EtiquetaOrden}{idOrden}";
-
 
             var formData = new Dictionary<string, string>
             {
@@ -45,9 +35,7 @@ namespace GITPolyByFabi198.Services
 
             try
             {
-
                 string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
-
 
                 using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
                 {
@@ -57,7 +45,6 @@ namespace GITPolyByFabi198.Services
                         JsonElement primerDoc = documents[0];
                         string nombrePdf = primerDoc.GetProperty("name").GetString();
                         string downloadHtml = primerDoc.GetProperty("download").GetString();
-
 
                         HtmlDocument linkDoc = new HtmlDocument();
                         linkDoc.LoadHtml(downloadHtml);
@@ -115,8 +102,7 @@ namespace GITPolyByFabi198.Services
                 UrlDescarga = null
             };
         }
-    
-    
+
         public async Task<bool> DescargarEtiqueta(string urlDescarga, string nombreEtiMain, string idTienda, string nombrePestana, string idOrdenMain)
         {
             try
@@ -129,17 +115,13 @@ namespace GITPolyByFabi198.Services
 
                 if (descargaExitosa)
                 {
-
                     if (idTienda == "999" || idTienda == "998")
                     {
-
                         string textoQr = await _qrService.ExtraerTextoDelQrDesdeArchivoFisico(rutaCompletaPdf);
 
                         if (!string.IsNullOrEmpty(textoQr))
                         {
-                            
                             System.Diagnostics.Debug.WriteLine($"QR Extraído con éxito: {textoQr}");
-
                             _ = await _googleService.EscribirQREnPlanilla(idTienda, idOrdenMain, textoQr);
                         }
                         else
@@ -147,32 +129,31 @@ namespace GITPolyByFabi198.Services
                             MessageBox.Show("Se descargó el PDF pero no se pudo leer ningún QR adentro del mismo.");
                             System.Diagnostics.Debug.WriteLine("Se descargó el PDF pero no se pudo leer ningún QR adentro del mismo.");
                         }
-
-                        rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
-                        System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimirFLEX: {rutaPdfListoParaImprimir}");
-                        if (rutaPdfListoParaImprimir != "")
-                        {
-                            _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
-                        }
-
-                        return true;
                     }
 
+                    // Solo recorta si la impresora configurada es Zebra / térmica; si es HP/A4 imprime el original
+                    if (_printService.DebeRecortarEtiqueta())
+                    {
+                        rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
+                    }
+                    else
+                    {
+                        rutaPdfListoParaImprimir = rutaCompletaPdf;
+                    }
 
-                    rutaPdfListoParaImprimir = RecortarEtiquetaTermica(rutaCompletaPdf);
-                    System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimir: {rutaPdfListoParaImprimir}");
-                    if (rutaPdfListoParaImprimir != "")
+                    System.Diagnostics.Debug.WriteLine($"RutaPdfParaImprimir (Tienda {idTienda}): {rutaPdfListoParaImprimir}");
+
+                    if (!string.IsNullOrEmpty(rutaPdfListoParaImprimir))
                     {
                         _printService.ImprimirEtiquetaSilenciosa(rutaPdfListoParaImprimir);
                     }
-                    return true;
 
+                    return true;
                 }
                 else
                 {
                     MessageBox.Show("No se pudo descargar la etiqueta. Revisá la conexión a internet.",
                                     "Error de Descarga", MessageBoxButton.OK, MessageBoxImage.Error);
-
                     return false;
                 }
             }
@@ -187,12 +168,8 @@ namespace GITPolyByFabi198.Services
         {
             try
             {
-                
                 var client = _authService.GetHttpClient();
                 byte[] pdfBytes = await client.GetByteArrayAsync(urlDescargaEtiqueta);
-                await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
-
-                
                 await File.WriteAllBytesAsync(rutaGuardado, pdfBytes);
                 return true;
             }
@@ -205,28 +182,23 @@ namespace GITPolyByFabi198.Services
 
         private string RecortarEtiquetaTermica(string rutaPdfOriginal)
         {
-
             string rutaPdfRecortado = rutaPdfOriginal.Replace(".pdf", "_recortado.pdf");
 
+            // El using libera el archivo inmediatamente al terminar, evitando que quede bloqueado en disco
+            using (PdfSharp.Pdf.PdfDocument pdfDocument = PdfSharp.Pdf.IO.PdfReader.Open(rutaPdfOriginal, PdfDocumentOpenMode.Modify))
+            {
+                PdfSharp.Pdf.PdfPage pagina = pdfDocument.Pages[0];
 
-            PdfSharp.Pdf.PdfDocument pdfDocument = PdfSharp.Pdf.IO.PdfReader.Open(rutaPdfOriginal, PdfDocumentOpenMode.Modify);
+                XRect rect = new XRect(10, 0, 300, 600);
+                PdfSharp.Pdf.PdfRectangle cropRect = new PdfSharp.Pdf.PdfRectangle(rect);
 
-            PdfSharp.Pdf.PdfPage pagina = pdfDocument.Pages[0];
+                pagina.CropBox = cropRect;
+                pagina.MediaBox = cropRect;
 
+                pdfDocument.Save(rutaPdfRecortado);
+            }
 
-            XRect rect = new XRect(10, 0, 300, 600);
-            PdfSharp.Pdf.PdfRectangle cropRect = new PdfSharp.Pdf.PdfRectangle(rect);
-
-
-
-            pagina.CropBox = cropRect;
-            pagina.MediaBox = cropRect;
-
-
-            pdfDocument.Save(rutaPdfRecortado);
-
-
-            System.Diagnostics.Debug.WriteLine($"[Crop Duro] PDF re-dimensionado a {108}x{220}mm: {rutaPdfRecortado}");
+            System.Diagnostics.Debug.WriteLine($"[Crop Duro] PDF re-dimensionado a 108x220mm: {rutaPdfRecortado}");
             return rutaPdfRecortado;
         }
 
@@ -236,7 +208,6 @@ namespace GITPolyByFabi198.Services
 
             string nombreSinExt = System.IO.Path.GetFileNameWithoutExtension(namePdf).ToLower();
 
-            
             if (nombreSinExt.StartsWith("mercadoenvio"))
             {
                 if (nombreSinExt.Length >= 4)
@@ -244,17 +215,137 @@ namespace GITPolyByFabi198.Services
                     return nombreSinExt.Substring(nombreSinExt.Length - 4);
                 }
             }
-            
             else if (nombreSinExt.StartsWith("e") || nombreSinExt.StartsWith("i"))
             {
                 if (nombreSinExt.Length >= 4)
                 {
-                    
                     return "E" + nombreSinExt.Substring(nombreSinExt.Length - 4);
                 }
             }
 
             return namePdf;
+        }
+
+        public async Task<string> ObtenerFechaDesdeUrlPdfAsync(string urlDescargaEtiqueta)
+        {
+            if (string.IsNullOrEmpty(urlDescargaEtiqueta)) return "";
+
+            try
+            {
+                var client = _authService.GetHttpClient();
+                byte[] pdfBytes = await client.GetByteArrayAsync(urlDescargaEtiqueta);
+
+                using (var ms = new MemoryStream(pdfBytes))
+                using (var doc = PdfReader.Open(ms, PdfDocumentOpenMode.ReadOnly))
+                {
+                    string textoPdf = ExtraerTextoDePaginaPdf(doc.Pages[0]);
+                    return ParsearFechaDeEtiqueta(textoPdf);
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Fecha Etiqueta] Error leyendo PDF: {ex.Message}");
+                return "";
+            }
+        }
+
+        private string ParsearFechaDeEtiqueta(string texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto)) return "";
+
+            var meses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+            {
+                { "ENE", "01" }, { "FEB", "02" }, { "MAR", "03" }, { "ABR", "04" },
+                { "MAY", "05" }, { "JUN", "06" }, { "JUL", "07" }, { "AGO", "08" },
+                { "SEP", "09" }, { "SET", "09" }, { "OCT", "10" }, { "NOV", "11" }, { "DIC", "12" }
+            };
+
+            // 1. PRIORIDAD ABSOLUTA (OCASA / Colecta): "Despachar: viernes 4/dic" o "Despachar: 04/12"
+            var matchDespacharTexto = Regex.Match(
+                texto,
+                @"Despachar:\s*(?:[a-záéíóúñ]+\s+)?(\d{1,2})[\s/\-]+(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b",
+                RegexOptions.IgnoreCase);
+
+            if (matchDespacharTexto.Success)
+            {
+                string dia = matchDespacharTexto.Groups[1].Value.PadLeft(2, '0');
+                string mesAbrev = matchDespacharTexto.Groups[2].Value.ToUpper();
+                if (meses.TryGetValue(mesAbrev, out string mesNum))
+                {
+                    return $"{dia}/{mesNum}";
+                }
+            }
+
+            var matchDespacharNum = Regex.Match(
+                texto,
+                @"Despachar:\s*(?:[a-záéíóúñ]+\s+)?(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b",
+                RegexOptions.IgnoreCase);
+
+            if (matchDespacharNum.Success)
+            {
+                string dia = matchDespacharNum.Groups[1].Value.PadLeft(2, '0');
+                string mes = matchDespacharNum.Groups[2].Value.PadLeft(2, '0');
+                return $"{dia}/{mes}";
+            }
+
+            // 2. FALLBACK: Etiquetas sin recuadro "Despachar:" (ej: Flex "03 DIC" o fechas numéricas estándar)
+            var matchNumerico = Regex.Match(texto, @"\b(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b");
+            if (matchNumerico.Success)
+            {
+                string dia = matchNumerico.Groups[1].Value.PadLeft(2, '0');
+                string mes = matchNumerico.Groups[2].Value.PadLeft(2, '0');
+                return $"{dia}/{mes}";
+            }
+
+            var matchMesTexto = Regex.Match(texto, @"\b(\d{1,2})[\s/\-]+(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b", RegexOptions.IgnoreCase);
+            if (matchMesTexto.Success)
+            {
+                string dia = matchMesTexto.Groups[1].Value.PadLeft(2, '0');
+                string mesAbrev = matchMesTexto.Groups[2].Value.ToUpper();
+                if (meses.TryGetValue(mesAbrev, out string mesNum))
+                {
+                    return $"{dia}/{mesNum}";
+                }
+            }
+
+            return "";
+        }
+
+        private string ExtraerTextoDePaginaPdf(PdfSharp.Pdf.PdfPage page)
+        {
+            var sb = new System.Text.StringBuilder();
+            var content = PdfSharp.Pdf.Content.ContentReader.ReadContent(page);
+
+            void ExtraerObjetos(PdfSharp.Pdf.Content.Objects.CObject obj)
+            {
+                if (obj is PdfSharp.Pdf.Content.Objects.COperator op)
+                {
+                    if (op.OpCode.Name == PdfSharp.Pdf.Content.Objects.OpCodeName.Tj.ToString() ||
+                        op.OpCode.Name == PdfSharp.Pdf.Content.Objects.OpCodeName.TJ.ToString())
+                    {
+                        foreach (var operand in op.Operands)
+                        {
+                            if (operand is PdfSharp.Pdf.Content.Objects.CString cStr)
+                                sb.Append(cStr.Value);
+                            else if (operand is PdfSharp.Pdf.Content.Objects.CArray cArr)
+                            {
+                                foreach (var item in cArr)
+                                    if (item is PdfSharp.Pdf.Content.Objects.CString subStr)
+                                        sb.Append(subStr.Value);
+                            }
+                        }
+                        sb.Append(' ');
+                    }
+                }
+                else if (obj is PdfSharp.Pdf.Content.Objects.CSequence seq)
+                {
+                    foreach (var item in seq)
+                        ExtraerObjetos(item);
+                }
+            }
+
+            ExtraerObjetos(content);
+            return sb.ToString();
         }
     }
 

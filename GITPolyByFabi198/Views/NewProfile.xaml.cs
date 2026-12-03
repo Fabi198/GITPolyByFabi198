@@ -5,16 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
-using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Shapes;
 
 namespace GITPolyByFabi198.Views
 {
@@ -23,7 +15,6 @@ namespace GITPolyByFabi198.Views
     /// </summary>
     public partial class NewProfile : Window
     {
-
         private readonly AuthService _authService = AuthService.Instance;
         public ObservableCollection<ProfileModel> Perfiles { get; set; }
 
@@ -34,10 +25,8 @@ namespace GITPolyByFabi198.Views
 
         private async void BtnIngresar_Click(object sender, RoutedEventArgs e)
         {
-
             var boton = (Button)sender;
             boton.IsEnabled = false;
-
 
             try
             {
@@ -49,7 +38,6 @@ namespace GITPolyByFabi198.Views
 
                 if (loginExitoso)
                 {
-
                     string rutaAvatarInterna = ProfileService.OptimizarYGuardarAvatar(txtAvatarPath.Text, txtUsuario.Text);
 
                     var nuevoPerfil = new ProfileModel
@@ -57,7 +45,8 @@ namespace GITPolyByFabi198.Views
                         Nombre = txtName.Text,
                         Username = txtUsuario.Text,
                         Password = txtPassword.Password,
-                        AvatarUrl = rutaAvatarInterna
+                        AvatarUrl = rutaAvatarInterna,
+                        EsBetaTester = chkBetaTester.IsChecked == true
                     };
 
                     // 1. CONTROL DE SEGURIDAD: Si Perfiles es null, creamos una lista limpia o la cargamos del disco
@@ -85,13 +74,10 @@ namespace GITPolyByFabi198.Views
                 {
                     MessageBox.Show("No se pudo comprobar la cookie de sesión (session_id).", "Error de Validación", MessageBoxButton.OK, MessageBoxImage.Warning);
                 }
-
             }
             catch (Exception ex)
             {
-
                 MessageBox.Show($"Error al iniciar sesión: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
-
             }
             finally
             {
@@ -115,6 +101,5 @@ namespace GITPolyByFabi198.Views
                 txtAvatarPath.Text = openFileDialog.FileName;
             }
         }
-
     }
 }

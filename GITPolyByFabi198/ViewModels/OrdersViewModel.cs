@@ -1,25 +1,30 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
-using HtmlAgilityPack;
+using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Threading;
-using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace GITPolyByFabi198.ViewModels
 {
     partial class OrdersViewModel : ObservableObject
     {
-
         private readonly GoogleService _googleService = GoogleService.Instance;
         private readonly AuthService _authService = AuthService.Instance;
         private readonly OrdersService _ordersService = new OrdersService();
         private readonly LabelService _labelService = new LabelService();
         private readonly DispatcherTimer _timerFlexEnVivo;
+
+        // Carpeta local para persistencia diaria de órdenes cerradas
+        private readonly string _carpetaHistorial = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HistorialDiario");
 
         private string _idOrdenMain;
         private string _urlOrdenOriginal;
@@ -87,16 +92,128 @@ namespace GITPolyByFabi198.ViewModels
         [ObservableProperty]
         private string _etiqueta = "Buscando...";
 
+        [ObservableProperty]
+        private bool _mostrarVistaGeneral = true;
+
+        [ObservableProperty]
+        private bool _categoriasListas = false;
+
+        [ObservableProperty]
+        private string _nombrePerfilActivo = "Usuario";
+
+        [ObservableProperty]
+        private string _inicialPerfilActivo = "U";
+
+        [ObservableProperty]
+        private string _avatarUrlPerfilActivo = "";
+
+        [ObservableProperty]
+        private bool _esBetaTester = false;
 
         public ConcurrentQueue<string> ColaIdsParaEnriquecer { get; } = new ConcurrentQueue<string>();
 
-
         public OrdersViewModel()
         {
+            // 1. Limpiamos archivos de días anteriores y cargamos las órdenes cerradas de hoy
+            InicializarHistorialDiario();
 
             _timerFlexEnVivo = new DispatcherTimer();
             _timerFlexEnVivo.Interval = TimeSpan.FromSeconds(15);
             _timerFlexEnVivo.Tick += TimerFlexEnVivo_Tick;
+
+            if (App.PerfilActivo != null)
+            {
+                NombrePerfilActivo = !string.IsNullOrWhiteSpace(App.PerfilActivo.Nombre)
+                    ? App.PerfilActivo.Nombre
+                    : (!string.IsNullOrWhiteSpace(App.PerfilActivo.Username) ? App.PerfilActivo.Username : "Usuario");
+
+                InicialPerfilActivo = NombrePerfilActivo.Substring(0, 1).ToUpper();
+                AvatarUrlPerfilActivo = App.PerfilActivo.AvatarUrl ?? "";
+                EsBetaTester = App.PerfilActivo.EsBetaTester;
+            }
+        }
+
+        private string ObtenerRutaArchivoHoy()
+        {
+            string fechaHoy = DateTime.Today.ToString("yyyy-MM-dd");
+            return Path.Combine(_carpetaHistorial, $"ordenes_cerradas_{fechaHoy}.json");
+        }
+
+        private void InicializarHistorialDiario()
+        {
+            try
+            {
+                if (!Directory.Exists(_carpetaHistorial))
+                {
+                    Directory.CreateDirectory(_carpetaHistorial);
+                }
+
+                string archivoHoy = ObtenerRutaArchivoHoy();
+                string nombreArchivoHoy = Path.GetFileName(archivoHoy);
+
+                // Borrar cualquier registro local de días anteriores
+                foreach (string archivo in Directory.GetFiles(_carpetaHistorial, "ordenes_cerradas_*.json"))
+                {
+                    if (!Path.GetFileName(archivo).Equals(nombreArchivoHoy, StringComparison.OrdinalIgnoreCase))
+                    {
+                        try
+                        {
+                            File.Delete(archivo);
+                            System.Diagnostics.Debug.WriteLine($"[Historial] Archivo antiguo eliminado: {Path.GetFileName(archivo)}");
+                        }
+                        catch (Exception exDel)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[Historial] No se pudo borrar {archivo}: {exDel.Message}");
+                        }
+                    }
+                }
+
+                // Cargar las órdenes cerradas guardadas hoy (si existen)
+                if (File.Exists(archivoHoy))
+                {
+                    string json = File.ReadAllText(archivoHoy);
+                    var listaGuardada = JsonSerializer.Deserialize<List<OrdenModel>>(json);
+
+                    if (listaGuardada != null && listaGuardada.Count > 0)
+                    {
+                        foreach (var orden in listaGuardada)
+                        {
+                            if (!string.IsNullOrEmpty(orden.Id) && !_ordenesCerradasPorId.ContainsKey(orden.Id))
+                            {
+                                OrdenesCerradas.Add(orden);
+                                _ordenesCerradasPorId[orden.Id] = orden;
+                            }
+                        }
+
+                        IsExpCerradasExpanded = true;
+                        System.Diagnostics.Debug.WriteLine($"[Historial] {OrdenesCerradas.Count} órdenes cerradas recuperadas del historial de hoy.");
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Historial Error] Al inicializar historial diario: {ex.Message}");
+            }
+        }
+
+        private void GuardarHistorialDiario()
+        {
+            try
+            {
+                if (!Directory.Exists(_carpetaHistorial))
+                {
+                    Directory.CreateDirectory(_carpetaHistorial);
+                }
+
+                string archivoHoy = ObtenerRutaArchivoHoy();
+                var opciones = new JsonSerializerOptions { WriteIndented = true };
+                string json = JsonSerializer.Serialize(OrdenesCerradas.ToList(), opciones);
+                File.WriteAllText(archivoHoy, json);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Historial Error] Al guardar órdenes cerradas: {ex.Message}");
+            }
         }
 
         public void IniciarMonitoreoFlex() => _timerFlexEnVivo.Start();
@@ -108,7 +225,6 @@ namespace GITPolyByFabi198.ViewModels
 
             if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
-
                 try
                 {
                     List<OrderFlex> ordenesFlexPlanilla = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
@@ -119,27 +235,26 @@ namespace GITPolyByFabi198.ViewModels
                     {
                         string idLocal = OrdenesAbiertas[i].Id;
 
-                        
                         if (!idsNuevosHash.Contains(idLocal))
                         {
                             CerrarOrdenLocal(idLocal);
                         }
                     }
 
-
                     foreach (OrderFlex orden in ordenesFlexPlanilla)
                     {
                         bool yaEstaCargada = _ordenesAbiertasPorId.ContainsKey(orden.id);
+                        bool yaEstaCerradaHoy = _ordenesCerradasPorId.ContainsKey(orden.id);
 
-                        if (!yaEstaCargada)
+                        if (!yaEstaCargada && !yaEstaCerradaHoy)
                         {
                             IsExpAbiertasExpanded = true;
-                            var newOrder = new OrdenModel { Id = orden.id, Tienda = orden.tienda };
+                            var newOrder = new OrdenModel { Id = orden.id, Tienda = orden.tienda, Zona = orden.zona };
                             OrdenesAbiertas.Add(newOrder);
                             _ordenesAbiertasPorId[orden.id] = newOrder;
                             ColaIdsParaEnriquecer.Enqueue(orden.id);
-                            
-                        } else
+                        }
+                        else if (yaEstaCargada)
                         {
                             if (_ordenesAbiertasPorId.TryGetValue(orden.id, out var ordenExistente) && ordenExistente.Tienda != orden.tienda)
                             {
@@ -160,7 +275,6 @@ namespace GITPolyByFabi198.ViewModels
                 }
             }
 
-            // Volvemos a encender el reloj para la próxima vuelta
             if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
                 _timerFlexEnVivo.Start();
@@ -180,7 +294,6 @@ namespace GITPolyByFabi198.ViewModels
                 {
                     ordenProcesada = ordenExistente;
 
-                    // La removemos de las colecciones principales
                     OrdenesAbiertas.Remove(ordenProcesada);
                     _ordenesAbiertasPorId.Remove(idOrden);
                 }
@@ -188,26 +301,40 @@ namespace GITPolyByFabi198.ViewModels
                 // 2. Limpiamos las listas de categorías por ID
                 bool seBorroDeCategorias = RemoverOrdenDeTodasLasCategorias(idOrden);
 
+                // Si ya estaba en cerradas hoy, actualizamos sus datos si venían más completos y guardamos
+                if (_ordenesCerradasPorId.TryGetValue(idOrden, out var yaCerrada))
+                {
+                    if (ordenProcesada != null)
+                    {
+                        yaCerrada.Descripcion = ordenProcesada.Descripcion;
+                        yaCerrada.Etiqueta = ordenProcesada.Etiqueta;
+                        yaCerrada.Tienda = ordenProcesada.Tienda;
+                        GuardarHistorialDiario();
+                    }
+                    return true;
+                }
+
                 // 3. Manejo del flujo según si encontramos la orden o entramos en contingencia
                 if (ordenProcesada != null)
                 {
-                    // Si no estaba en el diccionario principal pero sí en las categorías, la orden sigue siendo válida
                     OrdenesCerradas.Add(ordenProcesada);
                     _ordenesCerradasPorId[ordenProcesada.Id] = ordenProcesada;
+                    GuardarHistorialDiario();
                     return true;
                 }
                 else
                 {
-                    // Caso de contingencia: No estaba en el diccionario abierto
                     System.Diagnostics.Debug.WriteLine($"[ViewModel Warning] Orden no encontrada en abiertos. Contingencia para IdOrden: {idOrden}");
 
                     var newOrder = new OrdenModel
                     {
                         Id = idOrden,
-                        Descripcion = "Orden Cerrada (Contingencia)"
+                        Descripcion = "Orden Cerrada (Contingencia)",
+                        Zona = "Contingencia"
                     };
                     OrdenesCerradas.Add(newOrder);
                     _ordenesCerradasPorId[newOrder.Id] = newOrder;
+                    GuardarHistorialDiario();
                     return true;
                 }
             }
@@ -216,17 +343,14 @@ namespace GITPolyByFabi198.ViewModels
                 System.Diagnostics.Debug.WriteLine($"[ViewModel Error] Al cerrar orden local: {ex.Message}");
                 return false;
             }
-
-            return false;
         }
 
         public bool RemoverOrdenDeTodasLasCategorias(string idOrden)
         {
-
             if (string.IsNullOrEmpty(idOrden)) return false;
 
             var listasCategorias = new List<ObservableCollection<OrdenModel>> {
-                 CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
+                CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
                 CatMousesTeclados, CatRigidos, CatSdsExternos, CatPcs,
                 CatGabinetes, CatMicros, CatMiscelaneous
             };
@@ -237,15 +361,12 @@ namespace GITPolyByFabi198.ViewModels
             {
                 if (lista == null) continue;
 
-                // Buscamos ignorando mayúsculas/minúsculas y espacios fantasmas
                 var item = lista.FirstOrDefault(o => o.Id?.Trim().Equals(idOrden.Trim(), StringComparison.OrdinalIgnoreCase) == true);
 
                 if (item != null)
                 {
                     lista.Remove(item);
                     encontradaYEliminada = true;
-                    // Si estás 100% seguro de que una orden solo puede estar en UNA categoría, 
-                    // podés dejar el 'break;' acá. Si no, quitalo para que limpie todo.
                     break;
                 }
             }
@@ -260,10 +381,8 @@ namespace GITPolyByFabi198.ViewModels
 
         public async Task ClasificarYOrdenarTodoElBloqueAsync(List<OrdenModel> listaDeOrdenes)
         {
-            
             await Task.Run(() =>
             {
-                
                 var tempMonitores = new List<OrdenModel>();
                 var tempImpresoras = new List<OrdenModel>();
                 var tempSolidos = new List<OrdenModel>();
@@ -276,7 +395,6 @@ namespace GITPolyByFabi198.ViewModels
                 var tempGabinetes = new List<OrdenModel>();
                 var tempMicros = new List<OrdenModel>();
 
-                
                 foreach (var orden in listaDeOrdenes)
                 {
                     if (string.IsNullOrEmpty(orden.Descripcion))
@@ -299,7 +417,7 @@ namespace GITPolyByFabi198.ViewModels
                         tempMonitores.Add(orden);
                     else if (desc.Contains("gabinete"))
                         tempGabinetes.Add(orden);
-                    else if (desc.Contains("micro ") || desc.Contains("micro procesador") || desc.Contains("amd") || desc.Contains("intel") || desc.Contains("micro procesador"))
+                    else if (desc.Contains("micro ") || desc.Contains("micro procesador") || desc.Contains("amd") || desc.Contains("intel"))
                         tempMicros.Add(orden);
                     else if (desc.Contains("disco rigido") || desc.Contains("hdd") || desc.Contains("rígido"))
                         tempRigidos.Add(orden);
@@ -311,7 +429,6 @@ namespace GITPolyByFabi198.ViewModels
                         tempMiscelaneous.Add(orden);
                 }
 
-                
                 var ordMonitores = tempMonitores.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
                 var ordImpresoras = tempImpresoras.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
                 var ordSolidos = tempSolidos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
@@ -335,7 +452,11 @@ namespace GITPolyByFabi198.ViewModels
                 ActualizarColeccion(CatMiscelaneous, ordMiscelaneous);
                 ActualizarColeccion(CatGabinetes, ordGabinetes);
                 ActualizarColeccion(CatMicros, ordMicros);
-                
+
+                Application.Current.Dispatcher.Invoke(() =>
+                {
+                    CategoriasListas = true;
+                });
             });
         }
 
@@ -354,6 +475,9 @@ namespace GITPolyByFabi198.ViewModels
 
         public void ResetAllList()
         {
+            CategoriasListas = false;
+            MostrarVistaGeneral = true;
+
             OrdenesAbiertas.Clear();
             _ordenesAbiertasPorId.Clear();
             CatMonitores.Clear();
@@ -368,7 +492,7 @@ namespace GITPolyByFabi198.ViewModels
             CatGabinetes.Clear();
             CatMicros.Clear();
         }
-    
+
         public async void BuscarOrdenesPorTienda()
         {
             if (string.IsNullOrEmpty(IdTiendaSeleccionada)) return;
@@ -377,36 +501,38 @@ namespace GITPolyByFabi198.ViewModels
 
             if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
-
                 ResetAllList();
                 MostrarProgressBar = true;
                 TxtEstadoCarga = $"Conectando con Flex...";
 
                 try
                 {
-                    
                     List<OrderFlex> ordenesFlex = await _ordersService.ObtenerOrdenesFlexAbiertasAsync(IdTiendaSeleccionada);
 
-                    if (ordenesFlex.Count > 0)
+                    // Filtramos las que ya cerramos hoy localmente para no duplicarlas
+                    var pendientes = ordenesFlex.Where(o => !_ordenesCerradasPorId.ContainsKey(o.id)).ToList();
+
+                    if (pendientes.Count > 0)
                     {
                         IsExpAbiertasExpanded = true;
-                        foreach (OrderFlex orden in ordenesFlex)
+                        foreach (OrderFlex orden in pendientes)
                         {
-                            var newOrder = new OrdenModel { Id = orden.id, Tienda = orden.tienda };
+                            var newOrder = new OrdenModel { Id = orden.id, Tienda = orden.tienda, Zona = orden.zona };
                             OrdenesAbiertas.Add(newOrder);
                             _ordenesAbiertasPorId[orden.id] = newOrder;
-                            System.Diagnostics.Debug.WriteLine($"[Flex Ma;ana] Orden: ID: {orden.id}, Tienda: {orden.tienda}");
                             ColaIdsParaEnriquecer.Enqueue(orden.id);
                         }
                         MostrarProgressBar = false;
                         _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
                         _timerFlexEnVivo.Start();
-                    } else
+                    }
+                    else
                     {
                         TxtEstadoCarga = $"Al dia con Flex!";
                         await Task.Delay(3000);
                         MostrarProgressBar = false;
+                        _timerFlexEnVivo.Start();
                     }
                 }
                 catch (Exception ex)
@@ -414,25 +540,19 @@ namespace GITPolyByFabi198.ViewModels
                     MessageBox.Show($"Error al conectar con Google Sheets: {ex.Message}",
                                     "Error de Conexión", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
-
             }
             else
             {
-
                 _timerFlexEnVivo.Stop();
-
-
                 ResetAllList();
 
                 _ = Tarea1_DescargarYAgregarPaginasAsync(IdTiendaSeleccionada);
                 _ = Tarea2_EnriquecerDatosEnFlujoAsync();
-
             }
         }
 
         private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId)
         {
-
             MostrarProgressBar = true;
             TxtEstadoCarga = $"Conectando con {tiendaId}...";
             ColaIdsParaEnriquecer.Clear();
@@ -442,7 +562,6 @@ namespace GITPolyByFabi198.ViewModels
             string urlFeeder = UrlModel.BuscarOrdenes;
             int paginaActual = 1;
             bool hayMasPaginas = true;
-
 
             while (hayMasPaginas)
             {
@@ -455,20 +574,17 @@ namespace GITPolyByFabi198.ViewModels
 
                 if (result.Ordenes != null && result.Ordenes.Count > 0)
                 {
-
                     var idsExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Id));
 
                     foreach (var ord in result.Ordenes)
                     {
-
-                        if(!idsExistentes.Contains(ord.Id))
+                        if (!idsExistentes.Contains(ord.Id) && !_ordenesCerradasPorId.ContainsKey(ord.Id))
                         {
                             IsExpAbiertasExpanded = true;
                             OrdenesAbiertas.Add(ord);
                             _ordenesAbiertasPorId[ord.Id] = ord;
                             ColaIdsParaEnriquecer.Enqueue(ord.Id);
                         }
-                            
                     }
                 }
 
@@ -481,24 +597,19 @@ namespace GITPolyByFabi198.ViewModels
 
         private async Task Tarea2_EnriquecerDatosEnFlujoAsync()
         {
-
             while (_isScanningTask1Active || !ColaIdsParaEnriquecer.IsEmpty)
             {
-
                 if (ColaIdsParaEnriquecer.TryDequeue(out string id))
                 {
                     try
                     {
-
                         var datos = await _ordersService.EnriquecerOrden(id);
-
 
                         if (_ordenesAbiertasPorId.TryGetValue(id, out var orden))
                         {
                             orden.Descripcion = datos.descripcion;
                             orden.Etiqueta = datos.etiqueta;
                         }
-
                     }
                     catch (Exception ex)
                     {
@@ -511,12 +622,10 @@ namespace GITPolyByFabi198.ViewModels
                         }
                     }
 
-
                     await Task.Delay(150);
                 }
                 else
                 {
-
                     await Task.Delay(200);
                 }
             }
@@ -532,7 +641,6 @@ namespace GITPolyByFabi198.ViewModels
 
         public BuscarOrdenEnListaResult BuscarOrdenEnListas()
         {
-
             BuscarOrdenEnListaResult result = new BuscarOrdenEnListaResult();
             string criterio = _txtSearchOrderOnList.Trim().ToUpper();
             bool esBusquedaPorEtiqueta = (criterio.Length == 4);
@@ -577,7 +685,6 @@ namespace GITPolyByFabi198.ViewModels
                 }
             }
 
-
             if (!string.IsNullOrEmpty(result.OrdenEncontrada.Id))
             {
                 if (result.EsAbierta) IsExpAbiertasExpanded = true;
@@ -590,10 +697,8 @@ namespace GITPolyByFabi198.ViewModels
                                 "Búsqueda sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
             }
 
-
             return result;
         }
-
     }
 
     public class BuscarOrdenEnListaResult

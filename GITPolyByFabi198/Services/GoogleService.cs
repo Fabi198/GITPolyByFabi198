@@ -7,18 +7,14 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System.Net;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace GITPolyByFabi198.Services
 {
     public class GoogleService
     {
-
         private static readonly Lazy<GoogleService> _instance = new Lazy<GoogleService>(() => new GoogleService());
         public static GoogleService Instance => _instance.Value;
-
 
         private readonly ConfigurationService _configService;
         private readonly string _jsonFilePath = "gitpolybyfabi198-a118ca377a08.json";
@@ -29,7 +25,6 @@ namespace GITPolyByFabi198.Services
 
         private GoogleService()
         {
-
             _configService = new ConfigurationService();
             var config = _configService.CargarConfiguracion();
             _spreadSheetId = config.SpreadSheetId;
@@ -43,7 +38,6 @@ namespace GITPolyByFabi198.Services
             {
                 GoogleCredential credential;
 
-                
                 using (var stream = new FileStream(_jsonFilePath, FileMode.Open, FileAccess.Read))
                 {
                     credential = GoogleCredential.FromStream(stream)
@@ -53,7 +47,6 @@ namespace GITPolyByFabi198.Services
                         );
                 }
 
-                
                 Service = new SheetsService(new BaseClientService.Initializer()
                 {
                     HttpClientInitializer = credential,
@@ -66,155 +59,251 @@ namespace GITPolyByFabi198.Services
             }
         }
 
-
-
         public async Task<bool> EscribirQREnPlanilla(string idTienda, string idOrdenMain, string textoQr)
         {
             try
             {
                 string nombrePestana = await NombrePestana(idTienda);
-                string rangoLectura = $"'{nombrePestana}'!C:C";
 
-                
-                var requestLectura = this.Service.Spreadsheets.Values.Get(_spreadSheetId, rangoLectura);
-                var responseLectura = await requestLectura.ExecuteAsync();
-                var filas = responseLectura.Values;
-
-                int numeroFilaEncontrada = -1;
-
-                
-                for (int i = 0; i < filas.Count; i++)
+                // Leemos ambas columnas de Pedido en una sola llamada (C y N)
+                var batchRequest = this.Service.Spreadsheets.Values.BatchGet(_spreadSheetId);
+                batchRequest.Ranges = new List<string>
                 {
-                    if (filas[i].Count > 0 && filas[i][0]?.ToString().Trim() == idOrdenMain.Trim())
+                    $"'{nombrePestana}'!C:C",
+                    $"'{nombrePestana}'!N:N"
+                };
+
+                var batchResponse = await batchRequest.ExecuteAsync();
+                var filasBloque1 = batchResponse.ValueRanges[0].Values; // Columna C
+                var filasBloque2 = batchResponse.ValueRanges[1].Values; // Columna N (Automáticos)
+
+                string celdaDestino = null;
+
+                // 1. Buscar en Columna C -> escribe en D
+                int fila1 = BuscarFilaPorId(filasBloque1, idOrdenMain);
+                if (fila1 != -1)
+                {
+                    celdaDestino = $"'{nombrePestana}'!D{fila1}";
+                }
+                else
+                {
+                    // 2. Buscar en Columna N -> escribe en O
+                    int fila2 = BuscarFilaPorId(filasBloque2, idOrdenMain);
+                    if (fila2 != -1)
                     {
-                        
-                        numeroFilaEncontrada = i + 1;
-                        break;
+                        celdaDestino = $"'{nombrePestana}'!O{fila2}";
                     }
                 }
 
-               
-                if (numeroFilaEncontrada == -1)
+                if (string.IsNullOrEmpty(celdaDestino))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[Sheets] No se encontró el ID {idOrdenMain} en la columna C.");
+                    System.Diagnostics.Debug.WriteLine($"[Sheets] No se encontró el ID {idOrdenMain} ni en la columna C ni en la columna N.");
+                    return false;
                 }
 
-                
-                string rangoEscritura = $"'{nombrePestana}'!D{numeroFilaEncontrada}";
-
                 var listaValores = new List<IList<object>>
-                                {
-                                    new List<object> { textoQr } 
-                                };
+                {
+                    new List<object> { textoQr }
+                };
 
                 ValueRange body = new ValueRange
                 {
                     Values = listaValores
                 };
 
-                var requestEscritura = this.Service.Spreadsheets.Values.Update(body, _spreadSheetId, rangoEscritura);
+                var requestEscritura = this.Service.Spreadsheets.Values.Update(body, _spreadSheetId, celdaDestino);
                 requestEscritura.ValueInputOption = SpreadsheetsResource.ValuesResource.UpdateRequest.ValueInputOptionEnum.USERENTERED;
 
                 await requestEscritura.ExecuteAsync();
 
-                System.Diagnostics.Debug.WriteLine($"[Sheets] Columna D actualizada con éxito para la orden {idOrdenMain} en la fila {numeroFilaEncontrada}");
+                System.Diagnostics.Debug.WriteLine($"[Sheets] QR actualizado con éxito para la orden {idOrdenMain} en {celdaDestino}");
 
                 return true;
-
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"Error al escribir QR en Sheets: {ex.Message}");
-
                 return false;
             }
         }
 
+        private int BuscarFilaPorId(IList<IList<object>> filas, string idOrdenMain)
+        {
+            if (filas == null) return -1;
+
+            string idBuscado = idOrdenMain.Trim();
+
+            for (int i = 0; i < filas.Count; i++)
+            {
+                if (filas[i].Count > 0 && filas[i][0] != null)
+                {
+                    string valorCelda = filas[i][0].ToString().Trim();
+                    if (valorCelda == idBuscado)
+                    {
+                        return i + 1;
+                    }
+                }
+            }
+
+            return -1;
+        }
 
         public async Task<string> NombrePestana(string idTienda)
         {
-            string nombrePestana = "";
-            
-
             var spreadsheetRequest = this.Service.Spreadsheets.Get(_spreadSheetId);
             var spreadsheetMetadata = await spreadsheetRequest.ExecuteAsync();
-            var todasLasHojas = spreadsheetMetadata.Sheets;
 
+            var hojasVisibles = spreadsheetMetadata.Sheets
+                .Where(s => s.Properties.Hidden != true)
+                .OrderBy(s => s.Properties.Index)
+                .ToList();
 
+            DateTime hoy = DateTime.Now;
+            string fechaHoyPadded = hoy.ToString("dd/MM");
+            string fechaHoySimple = hoy.ToString("d/M");
 
+            int indiceHoyEnLista = hojasVisibles.FindIndex(s =>
+                s.Properties.Title.Trim() == fechaHoyPadded ||
+                s.Properties.Title.Trim() == fechaHoySimple);
+
+            if (indiceHoyEnLista == -1)
+            {
+                throw new Exception($"Error de estructura: No se encontró ninguna pestaña visible con la fecha de hoy ('{fechaHoyPadded}' o '{fechaHoySimple}') en la planilla de Google.");
+            }
+
+            var hojaHoy = hojasVisibles[indiceHoyEnLista];
 
             switch (idTienda)
             {
-                case "999":
-                    var hojaHoy = todasLasHojas.FirstOrDefault(s => s.Properties.Index == 5);
-
-                    if (hojaHoy == null)
-                    {
-                        throw new Exception("Error de estructura: No se encontró la 6ta pestaña (Index 5) en la planilla de Google.");
-                    }
-
-                    System.Diagnostics.Debug.WriteLine($"[LOGIC] Mapeo Fijo HOY (Index 5) -> Pestaña encontrada: '{hojaHoy.Properties.Title}'");
+                case "999": // Flex HOY
+                    System.Diagnostics.Debug.WriteLine($"[LOGIC] Flex HOY -> Pestaña encontrada: '{hojaHoy.Properties.Title}'");
                     return hojaHoy.Properties.Title;
-                case "998":
-                    var hojaSiguiente = todasLasHojas.FirstOrDefault(s => s.Properties.Index == 4);
 
-                    if (hojaSiguiente == null)
+                case "998": // Flex MAÑANA (izquierda de hoy)
+                    int indiceIzquierda = indiceHoyEnLista - 1;
+
+                    if (indiceIzquierda < 0)
                     {
-                        throw new Exception("Error de estructura: No se encontró la 5ta pestaña (Index 4) en la planilla de Google.");
+                        throw new Exception($"Error de estructura: La pestaña de hoy ('{hojaHoy.Properties.Title}') es la primera de la izquierda, no hay ninguna pestaña a su izquierda para Flex Mañana.");
                     }
 
-                    System.Diagnostics.Debug.WriteLine($"[LOGIC] Mapeo Fijo MAÑANA (Index 4) -> Pestaña encontrada: '{hojaSiguiente.Properties.Title}'");
+                    var hojaSiguiente = hojasVisibles[indiceIzquierda];
+
+                    System.Diagnostics.Debug.WriteLine($"[LOGIC] Flex MAÑANA -> Pestaña a la izquierda encontrada: '{hojaSiguiente.Properties.Title}'");
                     return hojaSiguiente.Properties.Title;
+
                 default:
                     throw new Exception("ID de tienda no reconocido para formato de pestaña.");
             }
         }
-
 
         public async Task<List<OrderFlex>> ObtenerOrdenesAbiertas(string idTienda)
         {
             List<OrderFlex> ordenesAbiertas = new List<OrderFlex>();
 
             string nombrePestana = await NombrePestana(idTienda);
-            string rango = $"'{nombrePestana}'!C2:J";
 
             try
             {
-                
-                var request = this.Service.Spreadsheets.Values.Get(_spreadSheetId, rango);
-                var response = await request.ExecuteAsync();
-                IList<IList<object>> valores = response.Values;
-
-                if (valores != null && valores.Count > 0)
+                // Pedimos ambos bloques en una sola llamada a Google Sheets
+                var batchRequest = this.Service.Spreadsheets.Values.BatchGet(_spreadSheetId);
+                batchRequest.Ranges = new List<string>
                 {
-                    foreach (var fila in valores)
+                    $"'{nombrePestana}'!C2:J", // Bloque izquierdo: C=Pedido(0), D=QR(1), G=Tienda(4), H=Zona(5), J=Problema(7)
+                    $"'{nombrePestana}'!N2:U"  // Bloque derecho:   N=Pedido(0), O=QR(1), R=Zona(4), S=Tienda(5), U=Problema(7)
+                };
+
+                var batchResponse = await batchRequest.ExecuteAsync();
+                var valoresIzquierda = batchResponse.ValueRanges[0].Values;
+                var valoresDerecha = batchResponse.ValueRanges[1].Values;
+
+                // 1. Procesar bloque izquierdo (C2:J)
+                if (valoresIzquierda != null && valoresIzquierda.Count > 0)
+                {
+                    foreach (var fila in valoresIzquierda)
                     {
-                        
                         if (fila.Count > 0 && fila[0] != null && !string.IsNullOrWhiteSpace(fila[0].ToString()))
                         {
                             string idOrden = fila[0].ToString().Trim();
-
                             bool columnaD_Vacia = (fila.Count < 2 || fila[1] == null || string.IsNullOrWhiteSpace(fila[1].ToString()));
 
                             if (columnaD_Vacia)
                             {
-                                string repartidor = "";
                                 string tienda = "";
+                                string zona = "";
+
                                 if (fila.Count > 4 && fila[4] != null)
                                 {
                                     tienda = fila[4].ToString().Trim();
-                                    if (fila.Count > 7 && fila[7] != null)
+                                }
+
+                                // Zona en bloque izquierdo es columna H (índice 5 respecto a C)
+                                if (fila.Count > 5 && fila[5] != null)
+                                {
+                                    zona = fila[5].ToString().Trim();
+                                }
+
+                                if (fila.Count > 7 && fila[7] != null)
+                                {
+                                    string problema = fila[7].ToString().Trim();
+                                    if (problema == "Problema" || problema.Equals("TRUE", StringComparison.OrdinalIgnoreCase))
                                     {
-                                        repartidor = fila[7].ToString().Trim();
-                                        if (repartidor == "Problema") { tienda = "Problema"; }
+                                        tienda = "Problema";
                                     }
                                 }
 
-                                
                                 ordenesAbiertas.Add(new OrderFlex
                                 {
                                     id = idOrden,
-                                    tienda = tienda
+                                    tienda = tienda,
+                                    zona = zona
+                                });
+                            }
+                        }
+                    }
+                }
+
+                // 2. Procesar bloque derecho (N2:U)
+                if (valoresDerecha != null && valoresDerecha.Count > 0)
+                {
+                    foreach (var fila in valoresDerecha)
+                    {
+                        if (fila.Count > 0 && fila[0] != null && !string.IsNullOrWhiteSpace(fila[0].ToString()))
+                        {
+                            string idOrden = fila[0].ToString().Trim();
+                            bool columnaO_Vacia = (fila.Count < 2 || fila[1] == null || string.IsNullOrWhiteSpace(fila[1].ToString()));
+
+                            if (columnaO_Vacia)
+                            {
+                                string tienda = "";
+                                string zona = "";
+
+                                // Zona en bloque derecho es columna R (índice 4 respecto a N)
+                                if (fila.Count > 4 && fila[4] != null)
+                                {
+                                    zona = fila[4].ToString().Trim();
+                                }
+
+                                // Tienda en bloque derecho es columna S (índice 5 respecto a N)
+                                if (fila.Count > 5 && fila[5] != null)
+                                {
+                                    tienda = fila[5].ToString().Trim();
+                                }
+
+                                if (fila.Count > 7 && fila[7] != null)
+                                {
+                                    string problema = fila[7].ToString().Trim();
+                                    if (problema == "Problema" || problema.Equals("TRUE", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        tienda = "Problema";
+                                    }
+                                }
+
+                                ordenesAbiertas.Add(new OrderFlex
+                                {
+                                    id = idOrden,
+                                    tienda = tienda,
+                                    zona = zona
                                 });
                             }
                         }
@@ -223,7 +312,6 @@ namespace GITPolyByFabi198.Services
             }
             catch (Google.GoogleApiException ex)
             {
-                
                 System.Diagnostics.Debug.WriteLine($"[Google API Error]: {ex.Message}");
 
                 string motivoReal = "";
@@ -239,8 +327,7 @@ namespace GITPolyByFabi198.Services
                         break;
 
                     case System.Net.HttpStatusCode.BadRequest:
-                        // El 99% de las veces que la pestaña no existe, Google tira un 400 (Bad Request)
-                        motivoReal = $"ERROR 400: Petición incorrecta. Es muy probable que la pestaña '{nombrePestana}' NO exista en el documento, o el rango 'C2:D' esté mal formateado.\nDetalle de Google: {ex.Error.Message}";
+                        motivoReal = $"ERROR 400: Petición incorrecta. Es muy probable que la pestaña '{nombrePestana}' NO exista en el documento, o los rangos 'C2:J' / 'N2:U' estén mal formateados.\nDetalle de Google: {ex.Error.Message}";
                         break;
 
                     default:
@@ -258,6 +345,5 @@ namespace GITPolyByFabi198.Services
 
             return ordenesAbiertas;
         }
-
     }
 }

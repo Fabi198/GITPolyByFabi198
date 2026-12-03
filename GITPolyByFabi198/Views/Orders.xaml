@@ -7,568 +7,507 @@
         xmlns:converters="clr-namespace:GITPolyByFabi198.Converters"
         mc:Ignorable="d"
         Title="Orders" Height="450" Width="800">
-        <Window.Resources>
-            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
-            <converters:ShopToColorConverter x:Key="ShopToColorConverter"/>
-        </Window.Resources>
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <converters:ShopToColorConverter x:Key="ShopToColorConverter"/>
+
+        <!-- Estilo compartido para todos los items de listas de órdenes -->
+        <Style x:Key="OrdenListBoxItemStyle" TargetType="ListBoxItem">
+            <Style.Resources>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#1E293B"/>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#FFFFFF"/>
+            </Style.Resources>
+            <Setter Property="Foreground" Value="Black"/>
+            <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
+            <Setter Property="Padding" Value="2,3"/>
+            <Style.Triggers>
+                <Trigger Property="IsSelected" Value="True">
+                    <Setter Property="Background" Value="#1E293B"/>
+                    <Setter Property="Foreground" Value="#FFFFFF"/>
+                    <Setter Property="FontWeight" Value="SemiBold"/>
+                </Trigger>
+                <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
+                    <Setter Property="Background" Value="#2E7D32"/>
+                    <Setter Property="Foreground" Value="White"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <!-- Plantilla visual compartida: muestra badge de Zona en Flex o ícono de copiar en otras tiendas -->
+        <DataTemplate x:Key="OrdenItemTemplate">
+            <StackPanel Orientation="Horizontal" Margin="2">
+                <Button Width="20" Height="20" Margin="0,0,6,0" Padding="0"
+                        Background="Transparent" BorderThickness="0" Cursor="Hand"
+                        ToolTip="Copiar ID de orden"
+                        Click="BtnCopiar_Click">
+                    <Grid>
+                        <!-- Ícono de portapapeles / copiar (visible solo cuando NO es Flex / no tiene zona) -->
+                        <Path x:Name="IconoCopiar"
+                              Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"
+                              Fill="#334155" Stretch="Uniform" Width="13" Height="13"
+                              Visibility="Visible"/>
+
+                        <!-- Badge con número de zona o 'C' de CABA y borde negro (visible cuando tiene Zona) -->
+                        <Border x:Name="BadgeZona"
+                                Width="19" Height="19"
+                                CornerRadius="4"
+                                BorderBrush="Black"
+                                BorderThickness="1.3"
+                                Background="{Binding ColorZonaHex}"
+                                Visibility="{Binding TieneZona, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding ZonaCorta}"
+                                       Foreground="{Binding ColorTextoZonaHex}"
+                                       FontWeight="Bold"
+                                       FontSize="11"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                </Button>
+
+                <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}"
+                           VerticalAlignment="Center"
+                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+            </StackPanel>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding TieneZona}" Value="True">
+                    <Setter TargetName="IconoCopiar" Property="Visibility" Value="Collapsed"/>
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
+                        <Condition Binding="{Binding TieneZona}" Value="False"/>
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="IconoCopiar" Property="Fill" Value="#FFFFFF"/>
+                </MultiDataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
     <Grid Margin="10">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-        
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Margin="0,0,0,15">
-            <StackPanel Orientation="Horizontal" Margin="0,0,30,0">
-                <ComboBox Name="ComboTiendas" Width="180" Height="30" VerticalContentAlignment="Center" Grid.IsSharedSizeScope="True" SelectedValue="{Binding IdTiendaSeleccionada, Mode=TwoWay}" SelectedValuePath="Tag">
-                    <ComboBoxItem Content="MallWeb" Tag="158" IsSelected="True" Foreground="Black"/>
-                    <ComboBoxItem Content="SurfWeb" Tag="188" IsSelected="False" Foreground="Black"/>
-                    <ComboBoxItem Content="Shira" Tag="277" IsSelected="False" Foreground="Black"/>
-                    <ComboBoxItem Content="Shopify" Tag="279" IsSelected="False" Foreground="Black"/>
-                    <ComboBoxItem Content="FLEX" Tag="999" IsSelected="False" Foreground="Black"/>
-                    <ComboBoxItem Content="FLEX Mañana" Tag="998" IsSelected="False" Foreground="Black"/>
-                </ComboBox>
-                <Button Width="30" Height="30" 
-                        Background="Transparent"
-                        Margin="4"
-                        Name="ConfirmSelectionButton" 
-                        Click="ConfirmSelectionButton_Click"
-                        BorderBrush="Black" 
-                        BorderThickness="1"
-                        ToolTip="Confirmar Selección">
-                    <Path Data="M19,3H14.5V5H19V12H11V8.5L4,13.5L11,18.5V15H21V5A2,2 0 0,0 19,3Z" 
-                          Fill="Black" 
-                          Stretch="Uniform" 
-                          Width="18" Height="18"/>
-                </Button>
-                
-            </StackPanel>
 
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Text="ID Orden:" Foreground="Black" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                <TextBox Name="OrderIdTextBox" Width="180" Height="30" VerticalContentAlignment="Center" Foreground="Black" Text="" KeyDown="TxtSearchOrder_KeyDown"/>
-                <Button Name="SearchOrderButton" Click="SearchOrderButton_Click"
-                    Width="30" Height="30" 
-                        Background="Transparent"
-                        Margin="4"
-                        BorderBrush="Black" 
-                        BorderThickness="1"
-                        ToolTip="Buscar Orden">
-                    <Path Data="M19,3H14.5V5H19V12H11V8.5L4,13.5L11,18.5V15H21V5A2,2 0 0,0 19,3Z" 
-                          Fill="Black" 
-                          Stretch="Uniform" 
-                          Width="18" Height="18"/>
-                </Button>
-            </StackPanel>
+        <!-- BARRA SUPERIOR -->
+        <Grid Grid.Row="0" Margin="0,0,0,15">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-            <Button x:Name="BtnLogout" 
-            HorizontalAlignment="Right" 
-            VerticalAlignment="Center" 
-            Margin="120,0,0,0" 
-            Padding="12,6"
-            Background="Gray" 
-            Foreground="White"
-            Cursor="Hand"
-            Click="BtnLogout_Click">
-
-                <StackPanel Orientation="Horizontal">
-                    <TextBlock Text="← " FontWeight="Bold" Margin="0,0,5,0"/>
-                    <TextBlock Text="Cerrar Sesión" VerticalAlignment="Center"/>
+            <!-- IZQUIERDA: SELECTOR DE TIENDA Y BÚSQUEDA DE ORDEN -->
+            <StackPanel Grid.Column="0" Orientation="Horizontal">
+                <StackPanel Orientation="Horizontal" Margin="0,0,30,0">
+                    <ComboBox Name="ComboTiendas" Width="180" Height="30" VerticalContentAlignment="Center"
+                              Grid.IsSharedSizeScope="True"
+                              SelectedValue="{Binding IdTiendaSeleccionada, Mode=TwoWay}"
+                              SelectedValuePath="Tag"
+                              PreviewKeyDown="ComboTiendas_PreviewKeyDown">
+                        <ComboBoxItem Content="MallWeb" Tag="158" IsSelected="True" Foreground="Black"/>
+                        <ComboBoxItem Content="SurfWeb" Tag="188" IsSelected="False" Foreground="Black"/>
+                        <ComboBoxItem Content="Shira" Tag="277" IsSelected="False" Foreground="Black"/>
+                        <ComboBoxItem Content="Shopify" Tag="279" IsSelected="False" Foreground="Black"/>
+                        <ComboBoxItem Content="FLEX" Tag="999" IsSelected="False" Foreground="Black"/>
+                        <ComboBoxItem Content="FLEX Mañana" Tag="998" IsSelected="False" Foreground="Black"/>
+                    </ComboBox>
+                    <Button Width="30" Height="30"
+                            Background="Transparent"
+                            Margin="4"
+                            Name="ConfirmSelectionButton"
+                            Click="ConfirmSelectionButton_Click"
+                            BorderBrush="Black"
+                            BorderThickness="1"
+                            ToolTip="Confirmar Selección">
+                        <Path Data="M19,3H14.5V5H19V12H11V8.5L4,13.5L11,18.5V15H21V5A2,2 0 0,0 19,3Z"
+                              Fill="Black"
+                              Stretch="Uniform"
+                              Width="18" Height="18"/>
+                    </Button>
                 </StackPanel>
 
-            </Button>
-            
-        </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Text="ID Orden:" Foreground="Black" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                    <TextBox Name="OrderIdTextBox" Width="180" Height="30" VerticalContentAlignment="Center"
+                             Foreground="Black" Text=""
+                             PreviewKeyDown="TxtSearchOrder_KeyDown"/>
+                    <Button Name="SearchOrderButton" Click="SearchOrderButton_Click"
+                            Width="30" Height="30"
+                            Background="Transparent"
+                            Margin="4"
+                            BorderBrush="Black"
+                            BorderThickness="1"
+                            ToolTip="Buscar Orden">
+                        <Path Data="M19,3H14.5V5H19V12H11V8.5L4,13.5L11,18.5V15H21V5A2,2 0 0,0 19,3Z"
+                              Fill="Black"
+                              Stretch="Uniform"
+                              Width="18" Height="18"/>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- DERECHA: CERRAR SESIÓN + PERFIL ACTIVO -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button x:Name="BtnLogout"
+                        VerticalAlignment="Center"
+                        Padding="12,6"
+                        Background="Gray"
+                        Foreground="White"
+                        Cursor="Hand"
+                        Click="BtnLogout_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="← " FontWeight="Bold" Margin="0,0,5,0"/>
+                        <TextBlock Text="Cerrar Sesión" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+
+                <!-- INDICADOR DE PERFIL INICIADO (ÍCONO REDONDO + SELLO BETA TESTER + NOMBRE) -->
+                <Border Margin="14,0,0,0"
+                        Padding="6,4,12,4"
+                        CornerRadius="18"
+                        Background="#E5E7EB"
+                        BorderBrush="#4A6572"
+                        BorderThickness="1.2"
+                        VerticalAlignment="Center"
+                        ToolTip="Sesión activa">
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Avatar redondo -->
+                        <Grid Width="26" Height="26" Margin="0,0,8,0">
+                            <Ellipse Fill="#4A6572" Stroke="Black" StrokeThickness="1"/>
+                            <TextBlock Text="{Binding InicialPerfilActivo}"
+                                       Foreground="White"
+                                       FontWeight="Bold"
+                                       FontSize="13"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center"/>
+                            <Ellipse>
+                                <Ellipse.Fill>
+                                    <ImageBrush ImageSource="{Binding AvatarUrlPerfilActivo}" Stretch="UniformToFill"/>
+                                </Ellipse.Fill>
+                            </Ellipse>
+
+                            <!-- Sello Beta Tester arriba a la derecha, inclinado -->
+                            <Image Source="pack://application:,,,/Assets/beta_tester.png"
+                                   Panel.ZIndex="10"
+                                   Width="22"
+                                   Height="14"
+                                   Stretch="Uniform"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Top"
+                                   Margin="0,-5,-8,0"
+                                   RenderTransformOrigin="0.5,0.5"
+                                   Visibility="{Binding EsBetaTester, Converter={StaticResource BoolToVis}}">
+                                <Image.RenderTransform>
+                                    <RotateTransform Angle="15"/>
+                                </Image.RenderTransform>
+                            </Image>
+                        </Grid>
+
+                        <!-- Nombre del perfil -->
+                        <TextBlock Text="{Binding NombrePerfilActivo}"
+                                   Foreground="#111827"
+                                   FontWeight="SemiBold"
+                                   FontSize="13"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </Grid>
 
         <Grid Grid.Row="1">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1*"/>
-                <ColumnDefinition Width="1*"/>
+                <ColumnDefinition Width="2*"/>
                 <ColumnDefinition Width="2.2*"/>
             </Grid.ColumnDefinitions>
 
+            <!-- PANEL IZQUIERDO ANCHO CON SELECTOR DE VISTAS -->
             <Grid Grid.Column="0" Margin="0,0,10,0">
                 <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
 
-                <Border Grid.Row="0" BorderBrush="Black" BorderThickness="1.5" CornerRadius="5" Background="#E0E0E0" Padding="5">
+                <!-- BARRA SELECTORA DE VISTAS -->
+                <Grid Grid.Row="0" Margin="0,0,0,6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="6"/>
+                        <ColumnDefinition Width="*"/>
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Botón 1: Lista General (Abiertas / Cerradas) -->
+                    <Button x:Name="BtnVistaGeneral"
+                            Grid.Column="0"
+                            Height="30"
+                            Cursor="Hand"
+                            Click="BtnVistaGeneral_Click"
+                            BorderThickness="1.5"
+                            FontWeight="Bold">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="#D1D5DB"/>
+                                <Setter Property="Foreground" Value="#374151"/>
+                                <Setter Property="BorderBrush" Value="#6B7280"/>
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding MostrarVistaGeneral}" Value="True">
+                                        <Setter Property="Background" Value="#4A6572"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter Property="BorderBrush" Value="Black"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock Text="Abiertas / Cerradas" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <!-- Botón 2: Por Artículo (con indicador visual de disponibilidad) -->
+                    <Button x:Name="BtnVistaCategorias"
+                            Grid.Column="2"
+                            Height="30"
+                            IsEnabled="{Binding CategoriasListas}"
+                            Cursor="Hand"
+                            Click="BtnVistaCategorias_Click"
+                            BorderThickness="1.5"
+                            FontWeight="Bold">
+                        <Button.Style>
+                            <Style TargetType="Button">
+                                <Setter Property="Background" Value="#E5E7EB"/>
+                                <Setter Property="Foreground" Value="#9CA3AF"/>
+                                <Setter Property="BorderBrush" Value="#9CA3AF"/>
+                                <Style.Triggers>
+                                    <!-- Cuando ya terminó de clasificar y está lista para usar -->
+                                    <DataTrigger Binding="{Binding CategoriasListas}" Value="True">
+                                        <Setter Property="Background" Value="#D1FAE5"/>
+                                        <Setter Property="Foreground" Value="#065F46"/>
+                                        <Setter Property="BorderBrush" Value="#059669"/>
+                                    </DataTrigger>
+                                    <!-- Cuando está seleccionada actualmente -->
+                                    <DataTrigger Binding="{Binding MostrarVistaGeneral}" Value="False">
+                                        <Setter Property="Background" Value="#4A6572"/>
+                                        <Setter Property="Foreground" Value="White"/>
+                                        <Setter Property="BorderBrush" Value="Black"/>
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <!-- Luz indicadora de estado (Gris = cargando, Verde = lista) -->
+                            <Ellipse Width="9" Height="9" Margin="0,0,7,0" VerticalAlignment="Center">
+                                <Ellipse.Style>
+                                    <Style TargetType="Ellipse">
+                                        <Setter Property="Fill" Value="#9CA3AF"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding CategoriasListas}" Value="True">
+                                                <Setter Property="Fill" Value="#10B981"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Ellipse.Style>
+                            </Ellipse>
+                            <TextBlock Text="Por Artículo" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </Grid>
+
+                <!-- VISTA 1: ABIERTAS Y CERRADAS (OCUPA TODO EL ANCHO) -->
+                <Border x:Name="VistaGeneralBorder"
+                        Grid.Row="1"
+                        BorderBrush="Black"
+                        BorderThickness="1.5"
+                        CornerRadius="5"
+                        Background="#E0E0E0"
+                        Padding="6"
+                        Visibility="{Binding MostrarVistaGeneral, Converter={StaticResource BoolToVis}}">
                     <ScrollViewer VerticalScrollBarVisibility="Auto">
                         <StackPanel>
-                            <Expander Name="ExpCerradas" Header="Cerradas" Foreground="Black" FontWeight="Bold" IsExpanded="{Binding IsExpCerradasExpanded, Mode=TwoWay}" Margin="0,0,0,10">
-                                <ListBox x:Name="LstCerradas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesCerradas}" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}">
-                                    <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="Foreground" Value="Black"/>
-                                            <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter Property="Background" Value="#4A6572"/>
-                                                    <Setter Property="Foreground" Value="#F9AA33"/>
-                                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                                </Trigger>
-                                                <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                    <Setter Property="Background" Value="#2E7D32"/>
-                                                    <Setter Property="Foreground" Value="White"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ListBox.ItemContainerStyle>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal" Margin="2">
-                                                <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                    <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" 
-                                              Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                                </Button>
-                                                <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                               VerticalAlignment="Center"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                               FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                            <!-- EXPANDER CERRADAS CON CONTADOR Y PROTECCIÓN AL COLAPSAR -->
+                            <Expander Name="ExpCerradas" Foreground="Black" FontWeight="Bold"
+                                      IsExpanded="{Binding IsExpCerradasExpanded, Mode=TwoWay}"
+                                      Collapsed="ExpCerradas_Collapsed"
+                                      Margin="0,0,0,10">
+                                <Expander.Header>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Cerradas" VerticalAlignment="Center"/>
+                                        <Border Background="#4A6572" CornerRadius="8" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding OrdenesCerradas.Count}" Foreground="White" FontSize="10" FontWeight="Bold"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Expander.Header>
+                                <ListBox x:Name="LstCerradas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesCerradas}" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
                             </Expander>
 
-                            <Expander Name="ExpAbiertas" Header="Abiertas" Foreground="Black" FontWeight="Bold" IsExpanded="{Binding IsExpAbiertasExpanded, Mode=TwoWay}">
-                                <ListBox x:Name="LstAbiertas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesAbiertas}"  Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}">
-                                    <ListBox.ItemContainerStyle>
-                                        <Style TargetType="ListBoxItem">
-                                            <Setter Property="Foreground" Value="Black"/>
-                                            <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                            <Style.Triggers>
-                                                <Trigger Property="IsSelected" Value="True">
-                                                    <Setter Property="Background" Value="#4A6572"/>
-                                                    <Setter Property="Foreground" Value="#F9AA33"/>
-                                                    <Setter Property="FontWeight" Value="SemiBold"/>
-                                                </Trigger>
-                                                <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                    <Setter Property="Background" Value="#2E7D32"/>
-                                                    <Setter Property="Foreground" Value="White"/>
-                                                </DataTrigger>
-                                            </Style.Triggers>
-                                        </Style>
-                                    </ListBox.ItemContainerStyle>
-                                    <ListBox.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Orientation="Horizontal" Margin="2">
-                                                <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                    <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" 
-                                              Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                                </Button>
-                                                <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" 
-                                               VerticalAlignment="Center"
-                                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                                               FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ListBox.ItemTemplate>
-                                </ListBox>
+                            <!-- EXPANDER ABIERTAS CON CONTADOR Y PROTECCIÓN AL COLAPSAR -->
+                            <Expander Name="ExpAbiertas" Foreground="Black" FontWeight="Bold"
+                                      IsExpanded="{Binding IsExpAbiertasExpanded, Mode=TwoWay}"
+                                      Collapsed="ExpAbiertas_Collapsed">
+                                <Expander.Header>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="Abiertas" VerticalAlignment="Center"/>
+                                        <Border Background="#2E7D32" CornerRadius="8" Padding="6,1" Margin="6,0,0,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding OrdenesAbiertas.Count}" Foreground="White" FontSize="10" FontWeight="Bold"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Expander.Header>
+                                <ListBox x:Name="LstAbiertas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesAbiertas}" Background="Transparent" BorderThickness="0" Foreground="Black" Margin="10,0,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
                             </Expander>
                         </StackPanel>
                     </ScrollViewer>
                 </Border>
 
-                <StackPanel Name="PanelProgresoCarga" Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding MostrarProgressBar, Converter={StaticResource BoolToVis}}">
-                    <Grid Margin="0,0,0,4">
-                        <TextBlock Text="Poblando órdenes abiertas..." 
-                       Foreground="#333333" FontSize="11" FontWeight="SemiBold" 
-                       HorizontalAlignment="Left"/>
+                <!-- VISTA 2: SEPARADOS POR ARTÍCULO (OCUPA EL MISMO ANCHO) -->
+                <Border x:Name="VistaCategoriasBorder"
+                        Grid.Row="1"
+                        BorderBrush="Black"
+                        BorderThickness="1.5"
+                        CornerRadius="5"
+                        Background="#E0E0E0"
+                        Padding="8">
+                    <Border.Style>
+                        <Style TargetType="Border">
+                            <Setter Property="Visibility" Value="Collapsed"/>
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding MostrarVistaGeneral}" Value="False">
+                                    <Setter Property="Visibility" Value="Visible"/>
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </Border.Style>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel>
+                            <Expander Header="TVs y Monitores" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstMonitores" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMonitores}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
 
-                        <TextBlock Name="TxtEstadoCarga" Text="{Binding TxtEstadoCarga}" 
-                       Foreground="#666666" FontSize="11" 
-                       HorizontalAlignment="Right"/>
+                            <Expander Header="Impresoras" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstImpresoras" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatImpresoras}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="Gabinetes" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstGabinetes" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatGabinetes}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="Solidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstSolidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSolidos}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="Memorias" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstMemorias" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMemorias}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="Mouse y Teclados" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstMousesTeclados" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMousesTeclados}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="Micros" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstMicros" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMicros}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="Rigidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstRigidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatRigidos}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="SDs y Externos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstSdsExternos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSdsExternos}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="PCs" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstPcs" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatPcs}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+
+                            <Expander Header="Miscelaneous" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
+                                <ListBox x:Name="LstMiscelaneous" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMiscelaneous}" Background="Transparent" BorderThickness="0"
+                                         MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                </Border>
+
+                <!-- BARRA DE PROGRESO DE CARGA -->
+                <StackPanel Name="PanelProgresoCarga" Grid.Row="2" Margin="0,8,0,0" Visibility="{Binding MostrarProgressBar, Converter={StaticResource BoolToVis}}">
+                    <Grid Margin="0,0,0,4">
+                        <TextBlock Text="Poblando órdenes abiertas..."
+                                   Foreground="#333333" FontSize="11" FontWeight="SemiBold"
+                                   HorizontalAlignment="Left"/>
+
+                        <TextBlock Name="TxtEstadoCarga" Text="{Binding TxtEstadoCarga}"
+                                   Foreground="#666666" FontSize="11"
+                                   HorizontalAlignment="Right"/>
                     </Grid>
 
-                    <ProgressBar Name="ProgresoCargaOrdenes" 
-                     Height="10" 
-                     IsIndeterminate="True" 
-                     Background="#D1D5DB" 
-                     Foreground="#E31E24"/>
+                    <ProgressBar Name="ProgresoCargaOrdenes"
+                                 Height="10"
+                                 IsIndeterminate="True"
+                                 Background="#D1D5DB"
+                                 Foreground="#E31E24"/>
                 </StackPanel>
 
-                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                <!-- BUSCADOR EN LISTA -->
+                <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,10,0,0">
                     <TextBlock Text="Buscar:" Foreground="Black" VerticalAlignment="Center" Margin="0,0,5,0"/>
-                    <TextBox Width="100" Height="25" VerticalContentAlignment="Center" Name="TxtBuscarFiltro" Text="{Binding TxtSearchOrderOnList}" KeyDown="TxtSearchOrderOnList_KeyDown"/>
-                    <Button Width="20" Height="20" 
-                Background="Transparent"
-                Margin="4"
-                Name ="SearchOrderOnListButton"
-                Click="ConfirmSearchButton_Click"
-                BorderBrush="Black" 
-                BorderThickness="1"
-                ToolTip="Ejecutar Búsqueda">
-                        <Path Data="M19,3H14.5V5H19V12H11V8.5L4,13.5L11,18.5V15H21V5A2,2 0 0,0 19,3Z" 
-                  Fill="Black" 
-                  Stretch="Uniform" 
-                  Width="12" Height="12"/>
+                    <TextBox Width="120" Height="25" VerticalContentAlignment="Center"
+                             Name="TxtBuscarFiltro"
+                             Text="{Binding TxtSearchOrderOnList, UpdateSourceTrigger=PropertyChanged}"
+                             PreviewKeyDown="TxtSearchOrderOnList_KeyDown"/>
+                    <Button Width="22" Height="22"
+                            Background="Transparent"
+                            Margin="4"
+                            Name="SearchOrderOnListButton"
+                            Click="ConfirmSearchButton_Click"
+                            BorderBrush="Black"
+                            BorderThickness="1"
+                            ToolTip="Ejecutar Búsqueda">
+                        <Path Data="M19,3H14.5V5H19V12H11V8.5L4,13.5L11,18.5V15H21V5A2,2 0 0,0 19,3Z"
+                              Fill="Black"
+                              Stretch="Uniform"
+                              Width="12" Height="12"/>
                     </Button>
                 </StackPanel>
             </Grid>
 
-            <Border Grid.Column="1" BorderBrush="Black" BorderThickness="1.5" CornerRadius="8" Background="#E0E0E0" Margin="5,0,10,0" Padding="10">
-                <ScrollViewer VerticalScrollBarVisibility="Auto">
-                    <StackPanel>
-
-                        <Expander Header="TVs y Monitores" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMonitores" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMonitores}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Impresoras" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstImpresoras" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatImpresoras}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Gabinetes" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstGabinetes" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatGabinetes}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Solidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstSolidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSolidos}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Memorias" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMemorias" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMemorias}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Mouse y Teclados" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMousesTeclados" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMousesTeclados}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Micros" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMicros" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMicros}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Rigidos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstRigidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatRigidos}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="SDs y Externos" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstSdsExternos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSdsExternos}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="PCs" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstPcs" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatPcs}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                        <Expander Header="Miscelaneous" Foreground="Black" FontWeight="Bold" IsExpanded="True" Margin="0,0,0,10">
-                            <ListBox x:Name="LstMiscelaneous" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMiscelaneous}" Background="Transparent" BorderThickness="0" MouseDoubleClick="LstCategorias_MouseDoubleClick">
-                                <ListBox.ItemContainerStyle>
-                                    <Style TargetType="ListBoxItem">
-                                        <Setter Property="Foreground" Value="Black"/>
-                                        <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
-                                        <Style.Triggers>
-                                            <Trigger Property="IsSelected" Value="True">
-                                                <Setter Property="Background" Value="#4A6572"/>
-                                                <Setter Property="Foreground" Value="#F9AA33"/>
-                                                <Setter Property="FontWeight" Value="SemiBold"/>
-                                            </Trigger>
-                                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                                <Setter Property="Background" Value="#2E7D32"/>
-                                                <Setter Property="Foreground" Value="White"/>
-                                            </DataTrigger>
-                                        </Style.Triggers>
-                                    </Style>
-                                </ListBox.ItemContainerStyle>
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <StackPanel Orientation="Horizontal" Margin="2">
-                                            <Button Width="18" Height="18" Margin="0,0,6,0" Background="Transparent" BorderThickness="0" Cursor="Hand" ToolTip="Copiar ID (Clic) / Texto (Hover)" Click="BtnCopiar_Click" MouseEnter="BtnCopiar_MouseEnter">
-                                                <Path Data="M22 6C22 4.9 21.1 4 20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6M20 6L12 11L4 6H20M20 18H4V8L12 13L20 8V18Z" Fill="#4A6572" Stretch="Uniform" Width="12" Height="12"/>
-                                            </Button>
-                                            <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}" VerticalAlignment="Center" Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-                                        </StackPanel>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                        </Expander>
-
-                    </StackPanel>
-                </ScrollViewer>
-            </Border>
-
-            <Border Name="OrderDetails" Visibility ="{Binding MostrarDetalles, Converter={StaticResource BoolToVis}}" Grid.Column="2" BorderBrush="Black" BorderThickness="1.5" CornerRadius="8" Background="#E0E0E0" Margin="5,0,0,0" Padding="10">
+            <!-- PANEL DERECHO: DETALLES Y WEBVIEW2 -->
+            <Border Name="OrderDetails" Visibility="{Binding MostrarDetalles, Converter={StaticResource BoolToVis}}" Grid.Column="1" BorderBrush="Black" BorderThickness="1.5" CornerRadius="8" Background="#E0E0E0" Margin="5,0,0,0" Padding="10">
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -594,12 +533,75 @@
                         <Button x:Name="BtnTest" Click="BtnTest_Click" Grid.Column="1" Content="Cerrar Orden" VerticalAlignment="Top" Padding="15,5" Background="Transparent" BorderBrush="Black" Foreground="Black" Margin="0,30,0,0"/>
                     </Grid>
 
-                    <Border Grid.Row="1" BorderBrush="Black" BorderThickness="2" CornerRadius="8" Background="#D5D5D5">
-                        <wpf:WebView2 x:Name="WebPreview"/>
-                    </Border>
+                    <!-- CONTENEDOR DEL WEBVIEW2 + GABO APOYADO ARRIBA A LA DERECHA -->
+                    <Grid Grid.Row="1">
+                        <Border BorderBrush="Black" BorderThickness="2" CornerRadius="8" Background="#D5D5D5">
+                            <wpf:WebView2 x:Name="WebPreview"/>
+                        </Border>
+
+                        <!-- Gabo apoyado sobre el borde superior del WebView2 (separado de la esquina derecha) -->
+                        <Image Source="pack://application:,,,/Assets/gabo_enojado.png"
+                               Panel.ZIndex="10"
+                               Width="88"
+                               Height="88"
+                               Stretch="Uniform"
+                               HorizontalAlignment="Right"
+                               VerticalAlignment="Top"
+                               Margin="0,-26,120,0"
+                               IsHitTestVisible="False"/>
+                    </Grid>
                 </Grid>
             </Border>
 
+            <!-- POPUP CON RUEDITA DE CARGA (SE DIBUJA SIEMPRE POR ENCIMA DEL WEBVIEW2) -->
+            <Popup x:Name="PopupAccionEnCurso"
+                   PlacementTarget="{Binding ElementName=OrderDetails}"
+                   Placement="Center"
+                   AllowsTransparency="True"
+                   StaysOpen="True"
+                   IsOpen="False">
+                <Border Background="White"
+                        BorderBrush="Black"
+                        BorderThickness="1.5"
+                        CornerRadius="10"
+                        Padding="28,20"
+                        Margin="10">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="15" ShadowDepth="3" Opacity="0.35"/>
+                    </Border.Effect>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                        <!-- Ruedita giratoria -->
+                        <Grid Width="28" Height="28" Margin="0,0,14,0">
+                            <Ellipse Stroke="#E5E7EB" StrokeThickness="3.5"/>
+                            <Path Stroke="#E31E24" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                  Data="M 14,2 A 12,12 0 0 1 26,14"
+                                  RenderTransformOrigin="0.5,0.5">
+                                <Path.RenderTransform>
+                                    <RotateTransform x:Name="SpinnerRotate" Angle="0"/>
+                                </Path.RenderTransform>
+                                <Path.Triggers>
+                                    <EventTrigger RoutedEvent="Loaded">
+                                        <BeginStoryboard>
+                                            <Storyboard RepeatBehavior="Forever">
+                                                <DoubleAnimation Storyboard.TargetName="SpinnerRotate"
+                                                                 Storyboard.TargetProperty="Angle"
+                                                                 From="0" To="360" Duration="0:0:0.85"/>
+                                            </Storyboard>
+                                        </BeginStoryboard>
+                                    </EventTrigger>
+                                </Path.Triggers>
+                            </Path>
+                        </Grid>
+
+                        <TextBlock x:Name="TxtMensajeAccion"
+                                   Text="Procesando..."
+                                   Foreground="#111827"
+                                   FontSize="15"
+                                   FontWeight="SemiBold"
+                                   VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Border>
+            </Popup>
         </Grid>
     </Grid>
 </Window>

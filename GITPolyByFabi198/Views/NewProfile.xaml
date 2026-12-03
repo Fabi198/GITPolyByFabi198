@@ -33,6 +33,7 @@
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
                                 <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
                             </Grid.RowDefinitions>
 
                             <TextBlock Text="Nombre:" Grid.Row="0" Grid.Column="0" Foreground="#FF0000" FontSize="12" FontWeight="Bold" Margin="0,0,10,10" VerticalAlignment="Center"/>
@@ -44,9 +45,9 @@
                             <TextBlock Text="Password:" Grid.Row="2" Grid.Column="0" Foreground="#FF0000" FontSize="12" FontWeight="Bold" Margin="0,0,10,10" VerticalAlignment="Center"/>
                             <PasswordBox Name="txtPassword" Grid.Row="2" Grid.Column="1" Height="25" VerticalContentAlignment="Center" Background="White" BorderBrush="#CCCCCC" BorderThickness="1" Margin="0,0,0,10"/>
 
-                            <TextBlock Text="Foto Perfil:" Grid.Row="3" Grid.Column="0" Foreground="#FF0000" FontSize="12" FontWeight="Bold" Margin="0,0,10,20" VerticalAlignment="Center"/>
+                            <TextBlock Text="Foto Perfil:" Grid.Row="3" Grid.Column="0" Foreground="#FF0000" FontSize="12" FontWeight="Bold" Margin="0,0,10,12" VerticalAlignment="Center"/>
 
-                            <Grid Grid.Row="3" Grid.Column="1" Margin="0,0,0,20">
+                            <Grid Grid.Row="3" Grid.Column="1" Margin="0,0,0,12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
                                     <ColumnDefinition Width="Auto"/>
@@ -56,6 +57,15 @@
 
                                 <Button Name="btnBuscarAvatar" Content="..." Grid.Column="1" Width="30" Height="25" Margin="5,0,0,0" Click="BtnBuscarAvatar_Click" Background="#E2E8F0" BorderBrush="#CCCCCC"/>
                             </Grid>
+
+                            <TextBlock Text="Beta Tester:" Grid.Row="4" Grid.Column="0" Foreground="#FF0000" FontSize="12" FontWeight="Bold" Margin="0,0,10,20" VerticalAlignment="Center"/>
+                            <CheckBox Name="chkBetaTester"
+                                      Grid.Row="4" Grid.Column="1"
+                                      Content="Activar funciones de prueba"
+                                      Foreground="Black"
+                                      FontSize="12"
+                                      VerticalAlignment="Center"
+                                      Margin="0,0,0,20"/>
                         </Grid>
 
                         <Button Content="Login" Click="BtnIngresar_Click" Height="25" Width="50" HorizontalAlignment="Center" Background="Transparent" BorderBrush="Black" BorderThickness="1" Foreground="Black" FontSize="12" FontFamily="Segoe UI" Margin="0,0,0,10"/>

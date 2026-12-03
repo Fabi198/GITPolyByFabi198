@@ -1,20 +1,22 @@
 ﻿using GITPolyByFabi198.Moldes;
 using HtmlAgilityPack;
+using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Net;
 using System.Text.Json;
+using System.Threading.Tasks;
 
 namespace GITPolyByFabi198.Services
 {
     public class OrdersService
     {
-
-
         private readonly AuthService _authService = AuthService.Instance;
         private readonly LabelService _labelService = new LabelService();
         private readonly GoogleService _googleService = GoogleService.Instance;
 
         public OrdersService() { }
-
 
         public async Task<OrdenDetails> ProcesarBusquedaDeOrdenAsync(string idOrden, bool _webViewInicializado)
         {
@@ -76,18 +78,16 @@ namespace GITPolyByFabi198.Services
             var result = new OrdersPerPageResult();
             var tempOrdenes = new List<OrdenModel>();
 
-
             var formData = new Dictionary<string, string>
-                {
-                    { "search_by", "search" }, { "customer", "" }, { "courier", "" },
-                    { "branch_office", "" }, { "shipment_method", "" },
-                    { "employee_id", idTienda }, { "warehouse_id", "" },
-                    { "tg_paginate_orders_no", paginaActual.ToString() }, { "_", "" }
-                };
+            {
+                { "search_by", "search" }, { "customer", "" }, { "courier", "" },
+                { "branch_office", "" }, { "shipment_method", "" },
+                { "employee_id", idTienda }, { "warehouse_id", "" },
+                { "tg_paginate_orders_no", paginaActual.ToString() }, { "_", "" }
+            };
 
             try
             {
-
                 string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
 
                 using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
@@ -107,13 +107,10 @@ namespace GITPolyByFabi198.Services
                             return result;
                         }
 
-
                         foreach (JsonElement orden in ordersArray.EnumerateArray())
                         {
-
                             string mlCarrier = orden.GetProperty("ml_carrier").GetString() ?? "";
                             if (!mlCarrier.Contains("MERCADO ENVÍOS")) continue;
-
 
                             string claseCss = "";
                             if (orden.TryGetProperty("__row_attributes", out JsonElement rowAttrs) && rowAttrs.TryGetProperty("class", out JsonElement classProp))
@@ -130,7 +127,6 @@ namespace GITPolyByFabi198.Services
 
                         result.Ordenes = tempOrdenes;
                         result.HayMasPaginas = true;
-
                     }
                     else
                     {
@@ -171,15 +167,33 @@ namespace GITPolyByFabi198.Services
                 HtmlDocument doc = new HtmlDocument();
                 doc.LoadHtml(htmlContent);
 
-                var nodosArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]/td[2]");
+                var filasArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]");
 
                 string articuloScrapeado = "Sin descripción";
 
-                if (nodosArticulos != null && nodosArticulos.Count > 0)
+                if (filasArticulos != null && filasArticulos.Count > 0)
                 {
+                    var primeraFila = filasArticulos[0];
+                    var celdaId = primeraFila.SelectSingleNode("./td[1]");
+                    var celdaNombre = primeraFila.SelectSingleNode("./td[2]");
+                    // Buscamos el <input> de cantidad en td[3] (o por su atributo name terminado en .quantity)
+                    var inputCantidad = primeraFila.SelectSingleNode("./td[3]//input")
+                                        ?? primeraFila.SelectSingleNode(".//input[contains(@name, 'quantity')]");
 
-                    articuloScrapeado = System.Net.WebUtility.HtmlDecode(nodosArticulos[0].InnerText.Trim());
+                    string idArticulo = celdaId != null ? WebUtility.HtmlDecode(celdaId.InnerText.Trim()) : "";
+                    string nombrePrimerArticulo = celdaNombre != null ? WebUtility.HtmlDecode(celdaNombre.InnerText.Trim()) : "Sin descripción";
+                    string cantidadRaw = inputCantidad != null ? inputCantidad.GetAttributeValue("value", "").Trim() : "";
 
+                    string cantidadLimpia = cantidadRaw;
+                    if (decimal.TryParse(cantidadRaw.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal cantNum))
+                    {
+                        cantidadLimpia = ((int)cantNum).ToString();
+                    }
+
+                    string sufijoId = !string.IsNullOrEmpty(idArticulo) ? $" ({idArticulo})" : "";
+                    string sufijoCantidad = !string.IsNullOrEmpty(cantidadLimpia) ? $" (x{cantidadLimpia})" : "";
+
+                    articuloScrapeado = $"{nombrePrimerArticulo}{sufijoId}{sufijoCantidad}";
 
                     bool tieneMother = false;
                     bool tieneGabinete = false;
@@ -187,12 +201,14 @@ namespace GITPolyByFabi198.Services
                     bool tieneSolido = false;
                     bool tieneMicro = false;
 
-
-                    if (nodosArticulos.Count >= 5)
+                    if (filasArticulos.Count >= 5)
                     {
-                        foreach (var nodo in nodosArticulos)
+                        foreach (var fila in filasArticulos)
                         {
-                            string nombreArticulo = System.Net.WebUtility.HtmlDecode(nodo.InnerText.Trim()).ToLower();
+                            var nodoNombre = fila.SelectSingleNode("./td[2]");
+                            if (nodoNombre == null) continue;
+
+                            string nombreArticulo = WebUtility.HtmlDecode(nodoNombre.InnerText.Trim()).ToLower();
 
                             if (nombreArticulo.Contains("mother") || nombreArticulo.Contains("placa madre")) tieneMother = true;
                             else if (nombreArticulo.Contains("gabinete") || nombreArticulo.Contains("kit gabinete")) tieneGabinete = true;
@@ -202,15 +218,14 @@ namespace GITPolyByFabi198.Services
                         }
                     }
 
-
                     if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
                     {
                         articuloScrapeado = "PC";
                     }
                 }
 
-
                 string etiquetaScrapeada = "Sin Etiqueta";
+                string fechaEtiqueta = "";
                 string urlFeeder = $"{UrlModel.EtiquetaOrden}{id}";
                 var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
 
@@ -220,21 +235,38 @@ namespace GITPolyByFabi198.Services
                     JsonElement root = jsonDoc.RootElement;
                     if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
                     {
-                        string namePdf = docs[0].GetProperty("name").GetString() ?? "";
+                        JsonElement primerDoc = docs[0];
+                        string namePdf = primerDoc.GetProperty("name").GetString() ?? "";
                         etiquetaScrapeada = _labelService.FormatearNombreEtiqueta(namePdf);
+
+                        if (primerDoc.TryGetProperty("download", out JsonElement downloadProp))
+                        {
+                            string downloadHtml = downloadProp.GetString() ?? "";
+                            HtmlDocument linkDoc = new HtmlDocument();
+                            linkDoc.LoadHtml(downloadHtml);
+                            var aTag = linkDoc.DocumentNode.SelectSingleNode("//a");
+                            if (aTag != null)
+                            {
+                                string urlPdf = UrlModel.DescargarEtiqueta + aTag.GetAttributeValue("href", "");
+                                fechaEtiqueta = await _labelService.ObtenerFechaDesdeUrlPdfAsync(urlPdf);
+                            }
+                        }
                     }
                 }
 
+                if (!string.IsNullOrEmpty(fechaEtiqueta))
+                {
+                    articuloScrapeado = $"{articuloScrapeado} [{fechaEtiqueta}]";
+                }
 
                 return (articuloScrapeado, etiquetaScrapeada);
-
-            } catch
+            }
+            catch
             {
                 return ("Detalle no disponible", "Error");
             }
         }
     }
-
 
     public class OrdersPerPageResult
     {
