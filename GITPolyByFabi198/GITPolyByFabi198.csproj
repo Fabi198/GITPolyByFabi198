@@ -6,11 +6,33 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>Assets\logo_main.ico</ApplicationIcon>
   </PropertyGroup>
 
 	<ItemGroup>
 		<Resource Include="Assets\beta_tester.png" />
+		<Resource Include="Assets\Fonts\Montserrat\Montserrat-Italic-VariableFont_wght.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\Montserrat-VariableFont_wght.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-Black.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-BlackItalic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-Bold.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-BoldItalic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-ExtraBold.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-ExtraBoldItalic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-ExtraLight.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-ExtraLightItalic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-Italic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-Light.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-LightItalic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-Medium.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-MediumItalic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-Regular.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-SemiBold.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-SemiBoldItalic.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-Thin.ttf" />
+		<Resource Include="Assets\Fonts\Montserrat\static\Montserrat-ThinItalic.ttf" />
 		<Resource Include="Assets\gabo_enojado.png" />
+		<Resource Include="Assets\logo_main.ico" />
 	</ItemGroup>
 
   <ItemGroup>
@@ -29,6 +51,7 @@
   <ItemGroup>
     <Resource Include="Assets\beta_tester.png" />
     <Resource Include="Assets\gabo_enojado.png" />
+    <Resource Include="Assets\logo_main.ico" />
   </ItemGroup>
 
   <ItemGroup>

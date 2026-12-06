@@ -5,7 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:GITPolyByFabi198" xmlns:views="clr-namespace:GITPolyByFabi198.Views"
         mc:Ignorable="d"
-        Title="MainWindow" Height="450" Width="800">
+        Icon="pack://application:,,,/Assets/logo_main.ico"
+        Title="Polytech - Gestión de Depósito" Height="450" Width="800">
     <Window.Resources>
         <!-- Converter para controlar la visualización de la marca de Beta Tester -->
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>

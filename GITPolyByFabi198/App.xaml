@@ -4,6 +4,21 @@
              xmlns:local="clr-namespace:GITPolyByFabi198"
              StartupUri="Views/MainWindow.xaml">
     <Application.Resources>
+        
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        
+        <!-- Fuente Montserrat incrustada con fallback limpio -->
+        <FontFamily x:Key="AppFontFamily">pack://application:,,,/Assets/Fonts/Montserrat/Montserrat-VariableFont_wght.ttf, Montserrat, Segoe UI</FontFamily>
+
+        <!-- Se aplica automáticamente a todas las ventanas (MainWindow, Orders, etc.) -->
+        <Style TargetType="{x:Type Window}">
+            <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}"/>
+        </Style>
+
+        <!-- Por si tenés controles sueltos o Popups que no hereden del árbol visual -->
+        <Style TargetType="{x:Type Control}">
+            <Setter Property="FontFamily" Value="{StaticResource AppFontFamily}"/>
+        </Style>
     </Application.Resources>
+    
 </Application>

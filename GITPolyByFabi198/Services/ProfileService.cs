@@ -57,20 +57,51 @@ namespace GITPolyByFabi198.Services
 
                 string rutaDestinoLocal = Path.Combine(carpetaAvatares, $"perfil_{username.ToLower()}.png");
 
-                BitmapImage imagenOriginal = new BitmapImage();
-                imagenOriginal.BeginInit();
-                imagenOriginal.UriSource = new Uri(rutaOriginal);
-                imagenOriginal.CacheOption = BitmapCacheOption.OnLoad;
-                imagenOriginal.EndInit();
+                // 1. Leemos el frame con BitmapCacheOption.OnLoad para acceder a los metadatos EXIF
+                BitmapFrame frameOriginal;
+                using (FileStream stream = new FileStream(rutaOriginal, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    BitmapDecoder decoder = BitmapDecoder.Create(
+                        stream,
+                        BitmapCreateOptions.PreservePixelFormat,
+                        BitmapCacheOption.OnLoad);
+                    frameOriginal = decoder.Frames[0];
+                }
 
-                TransformedBitmap imagenAchicada = new TransformedBitmap();
-                imagenAchicada.BeginInit();
-                imagenAchicada.Source = imagenOriginal;
+                // 2. Detectamos si la foto tiene rotación EXIF (típico de fotos de celular)
+                int anguloRotacion = 0;
+                if (frameOriginal.Metadata is BitmapMetadata metadata &&
+                    metadata.ContainsQuery("System.Photo.Orientation"))
+                {
+                    object orientacionObj = metadata.GetQuery("System.Photo.Orientation");
+                    if (orientacionObj != null)
+                    {
+                        ushort orientacion = Convert.ToUInt16(orientacionObj);
+                        anguloRotacion = orientacion switch
+                        {
+                            6 => 90,   // Girada 90° en sentido horario
+                            3 => 180,  // Invertida 180°
+                            8 => 270,  // Girada 90° en sentido antihorario
+                            _ => 0
+                        };
+                    }
+                }
 
-                double escalaX = 150.0 / imagenOriginal.PixelWidth;
-                double escalaY = 150.0 / imagenOriginal.PixelHeight;
-                imagenAchicada.Transform = new System.Windows.Media.ScaleTransform(escalaX, escalaY);
-                imagenAchicada.EndInit();
+                BitmapSource imagenEnderezada = frameOriginal;
+                if (anguloRotacion != 0)
+                {
+                    imagenEnderezada = new TransformedBitmap(
+                        frameOriginal,
+                        new System.Windows.Media.RotateTransform(anguloRotacion));
+                }
+
+                // 3. Redimensionamos a 150x150 usando la imagen ya enderezada
+                double escalaX = 150.0 / imagenEnderezada.PixelWidth;
+                double escalaY = 150.0 / imagenEnderezada.PixelHeight;
+
+                TransformedBitmap imagenAchicada = new TransformedBitmap(
+                    imagenEnderezada,
+                    new System.Windows.Media.ScaleTransform(escalaX, escalaY));
 
                 PngBitmapEncoder encoder = new PngBitmapEncoder();
                 encoder.Frames.Add(BitmapFrame.Create(imagenAchicada));

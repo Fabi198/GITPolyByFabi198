@@ -36,6 +36,17 @@ namespace GITPolyByFabi198.Views
             this.KeyDown += Window_GlobalKeyDown;
         }
 
+        private ListBox[] ObtenerListasCategorias()
+        {
+            return new[]
+            {
+                LstMonitores, LstImpresoras, LstGabinetes, LstSolidos,
+                LstMemorias, LstMousesTeclados, LstMicros, LstRigidos,
+                LstSdsExternos, LstPcs, LstMothersPlacas, LstFuentes,
+                LstMiscelaneous
+            };
+        }
+
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
             _viewModel.DetenerMonitoreoFlex();
@@ -209,14 +220,7 @@ namespace GITPolyByFabi198.Views
                 _sincronizandoSeleccion = true;
                 try
                 {
-                    ListBox[] todasLasCategorias =
-                    {
-                LstMonitores, LstImpresoras, LstGabinetes, LstSolidos,
-                LstMemorias, LstMousesTeclados, LstMicros, LstRigidos,
-                LstSdsExternos, LstPcs, LstMiscelaneous
-            };
-
-                    foreach (var lista in todasLasCategorias)
+                    foreach (var lista in ObtenerListasCategorias())
                     {
                         if (lista != null && !ReferenceEquals(lista, listaActual))
                         {
@@ -236,12 +240,7 @@ namespace GITPolyByFabi198.Views
             if (e.Key != Key.Down && e.Key != Key.Up) return;
             if (sender is not ListBox listaActual) return;
 
-            ListBox[] todasLasCategorias =
-            {
-        LstMonitores, LstImpresoras, LstGabinetes, LstSolidos,
-        LstMemorias, LstMousesTeclados, LstMicros, LstRigidos,
-        LstSdsExternos, LstPcs, LstMiscelaneous
-    };
+            ListBox[] todasLasCategorias = ObtenerListasCategorias();
 
             int idxLista = Array.IndexOf(todasLasCategorias, listaActual);
             if (idxLista == -1) return;
@@ -250,7 +249,7 @@ namespace GITPolyByFabi198.Views
             {
                 for (int i = idxLista + 1; i < todasLasCategorias.Length; i++)
                 {
-                    if (todasLasCategorias[i].Items.Count > 0)
+                    if (todasLasCategorias[i] != null && todasLasCategorias[i].Items.Count > 0)
                     {
                         e.Handled = true;
                         todasLasCategorias[i].SelectedIndex = 0;
@@ -265,7 +264,7 @@ namespace GITPolyByFabi198.Views
             {
                 for (int i = idxLista - 1; i >= 0; i--)
                 {
-                    if (todasLasCategorias[i].Items.Count > 0)
+                    if (todasLasCategorias[i] != null && todasLasCategorias[i].Items.Count > 0)
                     {
                         e.Handled = true;
                         int ultimo = todasLasCategorias[i].Items.Count - 1;
@@ -550,8 +549,6 @@ namespace GITPolyByFabi198.Views
             }
         }
 
-
-
         private void BtnCopiar_Click(object sender, RoutedEventArgs e)
         {
             if (sender is Button boton && boton.DataContext is OrdenModel orden)
@@ -563,8 +560,6 @@ namespace GITPolyByFabi198.Views
                 }
             }
         }
-
-
 
         private async void Window_GlobalKeyDown(object sender, KeyEventArgs e)
         {

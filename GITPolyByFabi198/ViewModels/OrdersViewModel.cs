@@ -5,9 +5,12 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
+using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -46,6 +49,8 @@ namespace GITPolyByFabi198.ViewModels
         public ObservableCollection<OrdenModel> CatMiscelaneous { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatGabinetes { get; set; } = new ObservableCollection<OrdenModel>();
         public ObservableCollection<OrdenModel> CatMicros { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatMothersPlacas { get; set; } = new ObservableCollection<OrdenModel>();
+        public ObservableCollection<OrdenModel> CatFuentes { get; set; } = new ObservableCollection<OrdenModel>();
 
         public bool ProcesandoBusquedaExterna
         {
@@ -352,7 +357,7 @@ namespace GITPolyByFabi198.ViewModels
             var listasCategorias = new List<ObservableCollection<OrdenModel>> {
                 CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
                 CatMousesTeclados, CatRigidos, CatSdsExternos, CatPcs,
-                CatGabinetes, CatMicros, CatMiscelaneous
+                CatGabinetes, CatMicros,CatMothersPlacas,CatFuentes, CatMiscelaneous
             };
 
             bool encontradaYEliminada = false;
@@ -379,6 +384,24 @@ namespace GITPolyByFabi198.ViewModels
             return await _ordersService.ProcesarBusquedaDeOrdenAsync(idOrden, _webViewInicializado);
         }
 
+        private static string NormalizarTexto(string texto)
+        {
+            if (string.IsNullOrWhiteSpace(texto)) return "";
+            var normalized = texto.Normalize(NormalizationForm.FormD);
+            var sb = new StringBuilder(normalized.Length);
+            foreach (char c in normalized)
+            {
+                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
+                    sb.Append(char.ToLowerInvariant(c));
+            }
+            return sb.ToString().Normalize(NormalizationForm.FormC);
+        }
+
+        private static bool ContienePalabra(string textoNormalizado, string patronRegex)
+        {
+            return Regex.IsMatch(textoNormalizado, patronRegex, RegexOptions.IgnoreCase);
+        }
+
         public async Task ClasificarYOrdenarTodoElBloqueAsync(List<OrdenModel> listaDeOrdenes)
         {
             await Task.Run(() =>
@@ -394,39 +417,93 @@ namespace GITPolyByFabi198.ViewModels
                 var tempMiscelaneous = new List<OrdenModel>();
                 var tempGabinetes = new List<OrdenModel>();
                 var tempMicros = new List<OrdenModel>();
+                var tempMothersPlacas = new List<OrdenModel>();
+                var tempFuentes = new List<OrdenModel>();
 
                 foreach (var orden in listaDeOrdenes)
                 {
-                    if (string.IsNullOrEmpty(orden.Descripcion))
+                    if (string.IsNullOrWhiteSpace(orden.Descripcion))
                     {
                         tempMiscelaneous.Add(orden);
                         continue;
                     }
 
-                    string desc = orden.Descripcion.ToLower();
+                    // Quitamos la etiqueta de fecha [dd/MM] al final para que no interfiera
+                    string descLimpia = Regex.Replace(orden.Descripcion, @"\s*\[\d{2}/\d{2}\]\s*$", "").Trim();
+                    string desc = NormalizarTexto(descLimpia);
 
-                    if (desc.Contains("mouse") || desc.Contains("teclado") || desc.Contains("kit teclado") || desc.Contains("auricular") || desc.Contains("webcam") || desc.Contains("cámara"))
-                        tempMousesTeclados.Add(orden);
-                    else if (desc.Contains("impresora") || desc.Contains("multifuncion"))
-                        tempImpresoras.Add(orden);
-                    else if (desc.Contains("ssd") || desc.Contains("solido") || desc.Contains("sólido"))
-                        tempSolidos.Add(orden);
-                    else if ((desc.Contains("ddr4") || desc.Contains("ddr5")) && desc.Contains("memoria"))
-                        tempMemorias.Add(orden);
-                    else if (desc.Contains("monitor") || desc.Contains("tv") || desc.Contains("pantalla") || desc.Contains("televisor"))
-                        tempMonitores.Add(orden);
-                    else if (desc.Contains("gabinete"))
-                        tempGabinetes.Add(orden);
-                    else if (desc.Contains("micro ") || desc.Contains("micro procesador") || desc.Contains("amd") || desc.Contains("intel"))
-                        tempMicros.Add(orden);
-                    else if (desc.Contains("disco rigido") || desc.Contains("hdd") || desc.Contains("rígido"))
-                        tempRigidos.Add(orden);
-                    else if (desc.Contains("sd") || desc.Contains("micro sd") || desc.Contains("externo") || desc.Contains("pendrive"))
-                        tempSdsExternos.Add(orden);
-                    else if (desc.Contains("pc"))
+                    // 1. PCs (manteniendo el criterio original con límites de palabra)
+                    if (desc == "pc" || ContienePalabra(desc, @"\bpc\b"))
+                    {
                         tempPcs.Add(orden);
+                    }
+                    // 2. SDs, PENDRIVES Y DISCOS EXTERNOS (antes que SSD/Rígidos para que "Disco Externo SSD" vaya acá)
+                    else if (ContienePalabra(desc, @"\b(micro\s*sd|sd|sdhc|sdxc|tarjeta\s*sd|pendrive|pen\s*drive|flash\s*drive|externo|externa|portatil)\b")
+                             && !desc.Contains("monitor"))
+                    {
+                        tempSdsExternos.Add(orden);
+                    }
+                    // 3. SÓLIDOS (SSD / NVMe / M.2)
+                    else if (ContienePalabra(desc, @"\b(ssd|solido|solidos|nvme|m\.2)\b") && !desc.Contains("carry") && !desc.Contains("adaptador"))
+                    {
+                        tempSolidos.Add(orden);
+                    }
+                    // 4. RÍGIDOS (HDD)
+                    else if (ContienePalabra(desc, @"\b(hdd|rigido|rigidos|disco duro)\b"))
+                    {
+                        tempRigidos.Add(orden);
+                    }
+                    // 5. MEMORIAS RAM (DDR3/4/5, SODIMM, RAM)
+                    else if (ContienePalabra(desc, @"\b(ddr3|ddr4|ddr5|sodimm|so-dimm|memoria ram)\b")
+                             || (desc.Contains("memoria") && ContienePalabra(desc, @"\b(4gb|8gb|16gb|32gb|64gb|mhz)\b")))
+                    {
+                        tempMemorias.Add(orden);
+                    }
+                    // 6. TVs Y MONITORES
+                    else if (ContienePalabra(desc, @"\b(monitor|monitores|tv|televisor|televisores|smart tv)\b")
+                             && !desc.Contains("soporte") && !desc.Contains("brazo") && !desc.Contains("cable"))
+                    {
+                        tempMonitores.Add(orden);
+                    }
+                    // 7. IMPRESORAS Y MULTIFUNCIÓN
+                    else if (ContienePalabra(desc, @"\b(impresora|impresoras|multifuncion|escaner|scanner|ploter|plotter)\b")
+                             && !desc.Contains("toner") && !desc.Contains("cartucho") && !desc.Contains("tinta") && !desc.Contains("cable"))
+                    {
+                        tempImpresoras.Add(orden);
+                    }
+                    // 8. GABINETES (antes de Fuentes para que "Gabinete con fuente" caiga en Gabinetes)
+                    else if (ContienePalabra(desc, @"\b(gabinete|gabinetes)\b") && !desc.Contains("cooler"))
+                    {
+                        tempGabinetes.Add(orden);
+                    }
+                    // 9. FUENTES DE ALIMENTACIÓN (evitando fuentes de impresora/notebook si querés, o incluyendo fuente ATX/certificada)
+                    else if (ContienePalabra(desc, @"\b(fuente|fuentes|psu)\b")
+                             && !ContienePalabra(desc, @"\b(impresora|notebook|cargador|tira led)\b"))
+                    {
+                        tempFuentes.Add(orden);
+                    }
+                    // 10. MOTHERS Y PLACAS DE VIDEO (antes de Micros para que "Motherboard AMD B550" no caiga en Micros)
+                    else if (ContienePalabra(desc, @"\b(mother|mothers|motherboard|placa madre|placa de video|placas de video|gpu|rtx|gtx|radeon|geforce|rx\s*\d{3,4})\b"))
+                    {
+                        tempMothersPlacas.Add(orden);
+                    }
+                    // 11. MICROS / PROCESADORES (evitando que Mothers o Coolers con "AMD/Intel" en el título caigan acá)
+                    else if ((ContienePalabra(desc, @"\b(microprocesador|procesador|ryzen|core i3|core i5|core i7|core i9|celeron|pentium|athlon)\b")
+                              || ContienePalabra(desc, @"\b(micro|amd|intel)\b"))
+                             && !ContienePalabra(desc, @"\b(mother|motherboard|placa madre|cooler|disipador|watercooling|placa de video|gpu)\b"))
+                    {
+                        tempMicros.Add(orden);
+                    }
+                    // 12. MOUSE, TECLADOS Y PERIFÉRICOS DE ESCRITORIO
+                    else if (ContienePalabra(desc, @"\b(mouse|mouses|teclado|teclados|auricular|auriculares|headset|webcam|camara web|camara|joystick|gamepad|pad mouse|mousepad)\b"))
+                    {
+                        tempMousesTeclados.Add(orden);
+                    }
+                    // 13. MISCELANEOUS
                     else
+                    {
                         tempMiscelaneous.Add(orden);
+                    }
                 }
 
                 var ordMonitores = tempMonitores.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
@@ -440,6 +517,8 @@ namespace GITPolyByFabi198.ViewModels
                 var ordMiscelaneous = tempMiscelaneous.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
                 var ordGabinetes = tempGabinetes.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
                 var ordMicros = tempMicros.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordMothersPlacas = tempMothersPlacas.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                var ordFuentes = tempFuentes.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
 
                 ActualizarColeccion(CatMonitores, ordMonitores);
                 ActualizarColeccion(CatImpresoras, ordImpresoras);
@@ -452,6 +531,8 @@ namespace GITPolyByFabi198.ViewModels
                 ActualizarColeccion(CatMiscelaneous, ordMiscelaneous);
                 ActualizarColeccion(CatGabinetes, ordGabinetes);
                 ActualizarColeccion(CatMicros, ordMicros);
+                ActualizarColeccion(CatMothersPlacas, ordMothersPlacas);
+                ActualizarColeccion(CatFuentes, ordFuentes);
 
                 Application.Current.Dispatcher.Invoke(() =>
                 {
@@ -491,6 +572,8 @@ namespace GITPolyByFabi198.ViewModels
             CatMiscelaneous.Clear();
             CatGabinetes.Clear();
             CatMicros.Clear();
+            CatMothersPlacas.Clear();
+            CatFuentes.Clear();
         }
 
         public async void BuscarOrdenesPorTienda()

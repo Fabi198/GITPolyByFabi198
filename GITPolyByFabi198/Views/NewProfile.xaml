@@ -5,7 +5,8 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:local="clr-namespace:GITPolyByFabi198.Views"
         mc:Ignorable="d"
-        Title="NewProfile" Height="450" Width="800">
+        Icon="pack://application:,,,/Assets/logo_main.ico"
+        Title="Agregar Perfil" Height="450" Width="800">
     <Border BorderBrush="White" BorderThickness="4" Margin="10">
         <Border BorderBrush="Black" BorderThickness="1" Margin="2">
 

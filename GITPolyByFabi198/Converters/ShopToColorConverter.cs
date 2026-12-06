@@ -20,15 +20,17 @@ namespace GITPolyByFabi198.Converters
                 switch (tienda.ToUpper().Trim())
                 {
                     case "MALLWEB":
-                        return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5a3286"));
+                        return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#b4a7d6"));
                     case "SURFWEB":
-                        return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#00ffff"));
+                        return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#a4c2f4"));
                     case "RMA":
                         return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#ffd966"));
                     case "SHIRA":
                         return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#ff00ff"));
                     case "GESTIONRESELLER":
-                        return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#6aa84f"));
+                        return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#b6d7a8"));
+                    case "SHOPIFY":
+                        return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#f9cb9c"));
                     case "PROBLEMA":
                         return new SolidColorBrush((Color)ColorConverter.ConvertFromString("#ea4335"));
                     default:
