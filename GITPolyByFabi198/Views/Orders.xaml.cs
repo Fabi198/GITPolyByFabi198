@@ -3,11 +3,13 @@ using GITPolyByFabi198.Services;
 using GITPolyByFabi198.ViewModels;
 using System;
 using System.Collections.Generic;
+using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Shapes;
 using System.Windows.Threading;
 
 namespace GITPolyByFabi198.Views
@@ -20,6 +22,18 @@ namespace GITPolyByFabi198.Views
         private string _urlDescargaEtiqueta = string.Empty;
         private string _urlOrdenOriginal = "";
         private bool _webViewInicializado = false;
+
+        // Estado del Modal de 3 Solapas (Historial / Stock / Venta Alta)
+        private bool _webHistorialInicializado = false;
+        private bool _webStockInicializado = false;
+        private bool _webVentaAltaInicializado = false;
+
+        private const string UrlHistorialGit = "https://git.gestionresellers.com.ar/modulos/history/index";
+        private const string UrlSalesOrdersAddGit = "https://git.gestionresellers.com.ar/modulos/sales_orders/add/";
+
+        private string _ultimoArticuloIdHistorial = "";
+        private string _articuloIdPendienteStock = "";
+
         private string _idOrdenMain = "";
         private string _nombreEtiMain = "";
         private string _nombrePestanaFlex = "";
@@ -107,6 +121,19 @@ namespace GITPolyByFabi198.Views
             catch { }
         }
 
+        private void InyectarCookieSessionId(Microsoft.Web.WebView2.Wpf.WebView2 webView)
+        {
+            var cookiesGIT = AuthService.Instance.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
+            string sessionIdValue = cookiesGIT["session_id"]?.Value;
+
+            if (!string.IsNullOrEmpty(sessionIdValue))
+            {
+                var cookieManager = webView.CoreWebView2.CookieManager;
+                var chromiumCookie = cookieManager.CreateCookie("session_id", sessionIdValue, "git.gestionresellers.com.ar", "/");
+                cookieManager.AddOrUpdateCookie(chromiumCookie);
+            }
+        }
+
         private async void Orders_Loaded(object sender, RoutedEventArgs e)
         {
             ThemeService.Instance.TemaCambiado += OnTemaCambiado;
@@ -120,15 +147,7 @@ namespace GITPolyByFabi198.Views
                 WebPreview.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = false;
                 WebPreview.CoreWebView2.ScriptDialogOpening += CoreWebView2_ScriptDialogOpening;
 
-                var cookiesGIT = AuthService.Instance.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
-                string sessionIdValue = cookiesGIT["session_id"]?.Value;
-
-                if (!string.IsNullOrEmpty(sessionIdValue))
-                {
-                    var cookieManager = WebPreview.CoreWebView2.CookieManager;
-                    var chromiumCookie = cookieManager.CreateCookie("session_id", sessionIdValue, "git.gestionresellers.com.ar", "/");
-                    cookieManager.AddOrUpdateCookie(chromiumCookie);
-                }
+                InyectarCookieSessionId(WebPreview);
 
                 _webViewInicializado = true;
             }
@@ -206,7 +225,240 @@ namespace GITPolyByFabi198.Views
             }
         }
 
+        // =========================================================================
+        // MODAL DE 3 SOLAPAS (HISTORIAL / STOCK SEGÚN HISTORIAL / ORDEN VENTA ALTA)
+        // =========================================================================
+
+        private void SeleccionarSolapaModal(int indice)
+        {
+            // 0 = Historial | 1 = Stock según Historial | 2 = Orden de Venta Alta
+            PanelWebHistorial.Visibility = indice == 0 ? Visibility.Visible : Visibility.Collapsed;
+            WebHistorial.Visibility = indice == 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            PanelWebStock.Visibility = indice == 1 ? Visibility.Visible : Visibility.Collapsed;
+            WebStockOrden.Visibility = indice == 1 ? Visibility.Visible : Visibility.Collapsed;
+
+            PanelWebVentaAlta.Visibility = indice == 2 ? Visibility.Visible : Visibility.Collapsed;
+            WebOrdenVentaAlta.Visibility = indice == 2 ? Visibility.Visible : Visibility.Collapsed;
+
+            Panel.SetZIndex(BtnTabModalHistorial, indice == 0 ? 2 : 1);
+            Panel.SetZIndex(BtnTabModalStock, indice == 1 ? 2 : 1);
+            Panel.SetZIndex(BtnTabModalVentaAlta, indice == 2 ? 2 : 1);
+
+            var brushActivo = (Brush)FindResource("BgCardBrush");
+            var brushInactivo = (Brush)FindResource("BgTabInactiveBrush");
+            var textActivo = (Brush)FindResource("TextPrimaryBrush");
+            var textInactivo = (Brush)FindResource("TextMutedBrush");
+
+            ActualizarEstiloBotonSolapa(BtnTabModalHistorial, TxtTabModalHistorial, indice == 0, brushActivo, brushInactivo, textActivo, textInactivo);
+
+            Brush brushStock = BtnTabModalStock.IsEnabled
+                ? new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"))
+                : textInactivo;
+            ActualizarEstiloBotonSolapa(BtnTabModalStock, TxtTabModalStock, indice == 1, brushActivo, brushInactivo, brushStock, brushStock);
+
+            ActualizarEstiloBotonSolapa(BtnTabModalVentaAlta, TxtTabModalVentaAlta, indice == 2, brushActivo, brushInactivo, textActivo, textInactivo);
+        }
+
+        private void ActualizarEstiloBotonSolapa(Button btn, TextBlock txt, bool activa, Brush bgActiva, Brush bgInactiva, Brush fgActiva, Brush fgInactiva)
+        {
+            btn.ApplyTemplate();
+            if (btn.Template.FindName("TabPath", btn) is Path path)
+            {
+                path.Fill = activa ? bgActiva : bgInactiva;
+            }
+            txt.Foreground = activa ? fgActiva : fgInactiva;
+        }
+
+        private async void BtnHistorial_Click(object sender, RoutedEventArgs e)
+        {
+            WebPreview.Visibility = Visibility.Collapsed;
+            ModalHistorialOverlay.Visibility = Visibility.Visible;
+
+            await AbrirSolapaHistorialAsync();
+        }
+
+        private async Task AbrirSolapaHistorialAsync()
+        {
+            SeleccionarSolapaModal(0);
+
+            try
+            {
+                if (!_webHistorialInicializado)
+                {
+                    await WebHistorial.EnsureCoreWebView2Async(null);
+                    InyectarCookieSessionId(WebHistorial);
+
+                    WebHistorial.CoreWebView2.NavigationCompleted += async (s, args) =>
+                    {
+                        if (!args.IsSuccess) return;
+
+                        if (PanelWebHistorial.Visibility == Visibility.Visible)
+                        {
+                            WebHistorial.Focus();
+                        }
+
+                        string rawJson = await WebHistorial.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.ScriptHistorialYExtraerArticuloId);
+                        string articuloId = JsonSerializer.Deserialize<string>(rawJson) ?? "";
+
+                        if (!string.IsNullOrWhiteSpace(articuloId) && articuloId != _ultimoArticuloIdHistorial)
+                        {
+                            _ultimoArticuloIdHistorial = articuloId;
+                            _articuloIdPendienteStock = articuloId;
+
+                            // Habilitamos la solapa "Stock según Historial"
+                            BtnTabModalStock.IsEnabled = true;
+                            DotTabStock.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+                            TxtTabModalStock.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
+
+                            BadgeArticuloDetectado.Visibility = Visibility.Visible;
+                            TxtArticuloDetectado.Text = $"Artículo ID: {articuloId}";
+
+                            // Pre-cargamos en segundo plano la consulta de stock con el ID obtenido
+                            await PrepararYConsultarStockAsync(articuloId);
+                        }
+                    };
+
+                    _webHistorialInicializado = true;
+                }
+
+                WebHistorial.CoreWebView2.Navigate(UrlHistorialGit);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al cargar el historial: {ex.Message}", "Error WebView", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private async Task PrepararYConsultarStockAsync(string articuloId)
+        {
+            if (string.IsNullOrWhiteSpace(articuloId)) return;
+
+            try
+            {
+                if (!_webStockInicializado)
+                {
+                    await WebStockOrden.EnsureCoreWebView2Async(null);
+                    InyectarCookieSessionId(WebStockOrden);
+
+                    WebStockOrden.CoreWebView2.NavigationCompleted += async (s, args) =>
+                    {
+                        if (!args.IsSuccess || string.IsNullOrWhiteSpace(_articuloIdPendienteStock)) return;
+
+                        string idABuscar = _articuloIdPendienteStock;
+                        _articuloIdPendienteStock = "";
+
+                        await WebStockOrden.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.GenerarScriptBuscarStockPorId(idABuscar));
+                    };
+
+                    _webStockInicializado = true;
+                }
+
+                _articuloIdPendienteStock = articuloId;
+                WebStockOrden.CoreWebView2.Navigate(UrlSalesOrdersAddGit);
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[Stock Historial Error] {ex.Message}");
+            }
+        }
+
+        private async void BtnTabModalHistorial_Click(object sender, RoutedEventArgs e)
+        {
+            SeleccionarSolapaModal(0);
+            if (_webHistorialInicializado && WebHistorial.CoreWebView2 != null)
+            {
+                WebHistorial.Focus();
+                await WebHistorial.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.ScriptFocusHistorial);
+            }
+        }
+
+        private void BtnTabModalStock_Click(object sender, RoutedEventArgs e)
+        {
+            if (!BtnTabModalStock.IsEnabled) return;
+            SeleccionarSolapaModal(1);
+            WebStockOrden.Focus();
+        }
+
+        private async void BtnTabModalVentaAlta_Click(object sender, RoutedEventArgs e)
+        {
+            SeleccionarSolapaModal(2);
+
+            try
+            {
+                if (!_webVentaAltaInicializado)
+                {
+                    await WebOrdenVentaAlta.EnsureCoreWebView2Async(null);
+                    InyectarCookieSessionId(WebOrdenVentaAlta);
+
+                    WebOrdenVentaAlta.CoreWebView2.NavigationCompleted += async (s, args) =>
+                    {
+                        if (!args.IsSuccess || PanelWebVentaAlta.Visibility != Visibility.Visible) return;
+
+                        WebOrdenVentaAlta.Focus();
+                        await WebOrdenVentaAlta.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.ScriptInitVentaAlta);
+                    };
+
+                    _webVentaAltaInicializado = true;
+                    WebOrdenVentaAlta.CoreWebView2.Navigate(UrlSalesOrdersAddGit);
+                }
+                else if (WebOrdenVentaAlta.CoreWebView2 != null)
+                {
+                    WebOrdenVentaAlta.Focus();
+                    await WebOrdenVentaAlta.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.ScriptFocusBuscarArticulo);
+                }
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"Error al cargar Orden de Venta Alta: {ex.Message}", "Error WebView", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+        }
+
+        private async void CerrarModalHistorial()
+        {
+            ModalHistorialOverlay.Visibility = Visibility.Collapsed;
+            WebHistorial.Visibility = Visibility.Collapsed;
+            WebStockOrden.Visibility = Visibility.Collapsed;
+            WebOrdenVentaAlta.Visibility = Visibility.Collapsed;
+
+            WebPreview.Visibility = Visibility.Visible;
+
+            // Devolvemos el foco al WebView de órdenes y re-inyectamos el script de foco del input
+            if (_webViewInicializado && WebPreview.CoreWebView2 != null && _ordenCargada)
+            {
+                await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
+                WebPreview.Focus();
+
+                string urlActual = WebPreview.Source?.ToString() ?? "";
+                string idOrdenActual = _viewModel.DetallesActuales?.Id ?? "";
+                var resultado = WebViewService.Instance.EvaluarCargaCompleta(urlActual, idOrdenActual);
+
+                if (!string.IsNullOrEmpty(resultado.ScriptParaInyectar))
+                {
+                    await WebPreview.CoreWebView2.ExecuteScriptAsync(resultado.ScriptParaInyectar);
+                }
+            }
+        }
+
+        private void BtnCerrarModalHistorial_Click(object sender, RoutedEventArgs e)
+        {
+            CerrarModalHistorial();
+        }
+
+        private void ModalHistorialOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            CerrarModalHistorial();
+        }
+
+        private void ModalHistorialCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+        }
+
+        // =========================================================================
         // EVENTOS DE DOBLE CLICK
+        // =========================================================================
+
         private void LstCerradas_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (LstCerradas.SelectedItem is OrdenModel ordenSeleccionada)
@@ -300,7 +552,10 @@ namespace GITPolyByFabi198.Views
             }
         }
 
-        // EVENTOS DE CLICK
+        // =========================================================================
+        // EVENTOS DE CLICK Y NAVEGACIÓN DE ÓRDENES
+        // =========================================================================
+
         private async void SearchOrderButton_Click(object sender, RoutedEventArgs e)
         {
             this.Cursor = Cursors.Wait;
@@ -435,7 +690,10 @@ namespace GITPolyByFabi198.Views
             _viewModel.CerrarOrdenLocal(_idOrdenMain);
         }
 
-        // OTROS METODOS
+        // =========================================================================
+        // OTROS MÉTODOS Y HOTKEYS
+        // =========================================================================
+
         private string ObtenerIdTiendaSeleccionada()
         {
             if (ComboTiendas.SelectedItem is ComboBoxItem selectedItem)
@@ -478,7 +736,7 @@ namespace GITPolyByFabi198.Views
             {
                 e.Handled = true;
                 var UIElemento = (UIElement)sender;
-                var padreElemento = System.Windows.Media.VisualTreeHelper.GetParent(UIElemento) as UIElement;
+                var padreElemento = VisualTreeHelper.GetParent(UIElemento) as UIElement;
 
                 if (padreElemento != null)
                 {
@@ -496,9 +754,9 @@ namespace GITPolyByFabi198.Views
         {
             if (padre == null) return null;
 
-            for (int i = 0; i < System.Windows.Media.VisualTreeHelper.GetChildrenCount(padre); i++)
+            for (int i = 0; i < VisualTreeHelper.GetChildrenCount(padre); i++)
             {
-                var hijo = System.Windows.Media.VisualTreeHelper.GetChild(padre, i);
+                var hijo = VisualTreeHelper.GetChild(padre, i);
                 if (hijo is T resultado) return resultado;
 
                 var encontrarProfundo = EncontrarChildVisual<T>(hijo);
@@ -585,6 +843,14 @@ namespace GITPolyByFabi198.Views
 
         private async void Window_GlobalKeyDown(object sender, KeyEventArgs e)
         {
+            // Cerrar modal de historial con Escape si está abierto
+            if (e.Key == Key.Escape && ModalHistorialOverlay.Visibility == Visibility.Visible)
+            {
+                e.Handled = true;
+                CerrarModalHistorial();
+                return;
+            }
+
             // Validamos si se presionó la combinación CTRL + A
             if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.A)
             {

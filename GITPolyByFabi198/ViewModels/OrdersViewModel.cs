@@ -190,13 +190,12 @@ namespace GITPolyByFabi198.ViewModels
                             orden.TieneSeparadorCategorias = false;
                             if (!string.IsNullOrEmpty(orden.Id) && !_ordenesCerradasPorId.ContainsKey(orden.Id))
                             {
-                                OrdenesCerradas.Add(orden);
+                                OrdenesCerradas.Add(orden); // Se mantiene el orden ya guardado (la primera del JSON ya es la más nueva)
                                 _ordenesCerradasPorId[orden.Id] = orden;
                             }
                         }
 
                         IsExpCerradasExpanded = true;
-                        System.Diagnostics.Debug.WriteLine($"[Historial] {OrdenesCerradas.Count} órdenes cerradas recuperadas del historial de hoy.");
                     }
                 }
             }
@@ -313,7 +312,7 @@ namespace GITPolyByFabi198.ViewModels
                 // 2. Limpiamos las listas de categorías dinámicas por ID
                 RemoverOrdenDeTodasLasCategorias(idOrden);
 
-                // Si ya estaba en cerradas hoy, actualizamos sus datos si venían más completos y guardamos
+                // Si ya estaba en cerradas hoy, la movemos arriba de todo
                 if (_ordenesCerradasPorId.TryGetValue(idOrden, out var yaCerrada))
                 {
                     if (ordenProcesada != null)
@@ -323,25 +322,26 @@ namespace GITPolyByFabi198.ViewModels
                         yaCerrada.Tienda = ordenProcesada.Tienda;
                         yaCerrada.TieneSeparadorAbiertas = false;
                         yaCerrada.TieneSeparadorCategorias = false;
+
+                        OrdenesCerradas.Remove(yaCerrada);
+                        OrdenesCerradas.Insert(0, yaCerrada);
                         GuardarHistorialDiario();
                     }
                     return true;
                 }
 
-                // 3. Manejo del flujo según si encontramos la orden o entramos en contingencia
+                // Al cerrar una orden nueva:
                 if (ordenProcesada != null)
                 {
                     ordenProcesada.TieneSeparadorAbiertas = false;
                     ordenProcesada.TieneSeparadorCategorias = false;
-                    OrdenesCerradas.Add(ordenProcesada);
+                    OrdenesCerradas.Insert(0, ordenProcesada);
                     _ordenesCerradasPorId[ordenProcesada.Id] = ordenProcesada;
                     GuardarHistorialDiario();
                     return true;
                 }
                 else
                 {
-                    System.Diagnostics.Debug.WriteLine($"[ViewModel Warning] Orden no encontrada en abiertos. Contingencia para IdOrden: {idOrden}");
-
                     var newOrder = new OrdenModel
                     {
                         Id = idOrden,
@@ -350,7 +350,7 @@ namespace GITPolyByFabi198.ViewModels
                         TieneSeparadorAbiertas = false,
                         TieneSeparadorCategorias = false
                     };
-                    OrdenesCerradas.Add(newOrder);
+                    OrdenesCerradas.Insert(0, newOrder);
                     _ordenesCerradasPorId[newOrder.Id] = newOrder;
                     GuardarHistorialDiario();
                     return true;

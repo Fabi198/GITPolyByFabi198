@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 
+
 namespace GITPolyByFabi198.Moldes
 {
     public class OrdenDetails
@@ -17,8 +18,8 @@ namespace GITPolyByFabi198.Moldes
         public string Transporte { get; set; }
         public string Notas { get; set; }
         public string NotasInternas { get; set; }
+        public string CodigoFabricante { get; set; }
         public LabelResult Etiqueta { get; set; }
         public string UrlAjaxCompleta { get; set; }
-
     }
 }

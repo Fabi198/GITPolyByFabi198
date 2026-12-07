@@ -22,13 +22,27 @@ namespace GITPolyByFabi198.Moldes
         public string Id
         {
             get => _id;
-            set { _id = value; OnPropertyChanged(); OnPropertyChanged(nameof(TextoCompleto)); }
+            set
+            {
+                _id = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(TextoCompleto));
+                OnPropertyChanged(nameof(LineaPrincipal));
+                OnPropertyChanged(nameof(LineaSecundaria));
+            }
         }
 
         public string Etiqueta
         {
             get => _etiqueta;
-            set { _etiqueta = value; OnPropertyChanged(); OnPropertyChanged(nameof(TextoCompleto)); }
+            set
+            {
+                _etiqueta = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(TextoCompleto));
+                OnPropertyChanged(nameof(LineaPrincipal));
+                OnPropertyChanged(nameof(LineaSecundaria));
+            }
         }
 
         public string Descripcion
@@ -39,6 +53,8 @@ namespace GITPolyByFabi198.Moldes
                 _descripcion = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(TextoCompleto));
+                OnPropertyChanged(nameof(LineaPrincipal));
+                OnPropertyChanged(nameof(LineaSecundaria));
                 OnPropertyChanged(nameof(ColorEstadoFechaHex));
             }
         }
@@ -156,6 +172,38 @@ namespace GITPolyByFabi198.Moldes
                 }
 
                 return "Transparent";
+            }
+        }
+
+        public string LineaPrincipal
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(Descripcion))
+                    return string.IsNullOrWhiteSpace(Etiqueta) ? Id : $"{Id} - {Etiqueta}";
+
+                string desc = Descripcion.Trim();
+                int idxCorte = desc.IndexOfAny(new[] { '[', '(' });
+                return idxCorte > 0 ? desc.Substring(0, idxCorte).Trim() : desc;
+            }
+        }
+
+        public string LineaSecundaria
+        {
+            get
+            {
+                string etiquetaTexto = !string.IsNullOrWhiteSpace(Etiqueta) ? Etiqueta : "Sin Etiqueta";
+
+                if (string.IsNullOrWhiteSpace(Descripcion))
+                    return $"#{Id}  •  {etiquetaTexto}";
+
+                string desc = Descripcion.Trim();
+                int idxCorte = desc.IndexOfAny(new[] { '[', '(' });
+                string metadatos = idxCorte > 0 ? desc.Substring(idxCorte).Trim() : "";
+
+                return string.IsNullOrEmpty(metadatos)
+                    ? $"#{Id}  •  {etiquetaTexto}"
+                    : $"#{Id}  •  {etiquetaTexto}  •  {metadatos}";
             }
         }
 

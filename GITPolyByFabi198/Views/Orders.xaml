@@ -206,7 +206,7 @@
             </Setter>
         </Style>
 
-        <!-- Estilo compartido para todos los items de listas de órdenes -->
+        <!-- Estilo para Abiertas y Cerradas (usa TieneSeparadorAbiertas) -->
         <Style x:Key="OrdenListBoxItemStyle" TargetType="ListBoxItem">
             <Style.Resources>
                 <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#1E293B"/>
@@ -214,13 +214,13 @@
             </Style.Resources>
             <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
             <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
             <Setter Property="Padding" Value="6,4"/>
             <Setter Property="Margin" Value="0,1"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
                         <StackPanel>
-                            <!-- Línea separadora sutil cuando cambia el ID respecto a la orden anterior -->
                             <Border x:Name="SeparadorId"
                                     Height="1"
                                     Background="{DynamicResource BorderSubtleBrush}"
@@ -243,20 +243,66 @@
                                 <Setter Property="Foreground" Value="{DynamicResource TextSelectedRowBrush}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
-                            <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="#15803D"/>
-                                <Setter Property="Foreground" Value="White"/>
-                            </DataTrigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
         </Style>
 
-        <!-- Plantilla visual compartida: muestra badge de Zona en Flex o ícono de copiar en otras tiendas -->
+        <!-- Estilo independiente para Por Artículo (usa TieneSeparadorCategorias) -->
+        <Style x:Key="OrdenCategoriaListBoxItemStyle" TargetType="ListBoxItem">
+            <Style.Resources>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#1E293B"/>
+                <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#FFFFFF"/>
+            </Style.Resources>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Padding" Value="6,4"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <StackPanel>
+                            <Border x:Name="SeparadorId"
+                                    Height="1"
+                                    Background="{DynamicResource BorderSubtleBrush}"
+                                    Margin="2,4,2,5"
+                                    Visibility="Collapsed"/>
+
+                            <Border x:Name="ItemBorder"
+                                    Background="{TemplateBinding Background}"
+                                    Padding="{TemplateBinding Padding}"
+                                    CornerRadius="5">
+                                <ContentPresenter/>
+                            </Border>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding TieneSeparadorCategorias}" Value="True">
+                                <Setter TargetName="SeparadorId" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BgSelectedRowBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextSelectedRowBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Plantilla visual compartida: ícono intacto + texto en 2 renglones -->
         <DataTemplate x:Key="OrdenItemTemplate">
-            <StackPanel Orientation="Horizontal" Margin="1">
-                <Button Width="21" Height="21" Margin="0,0,7,0"
+            <Grid Margin="1">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <Button Grid.Column="0"
+                        Width="21" Height="21" Margin="0,0,7,0"
+                        VerticalAlignment="Center"
                         Cursor="Hand"
                         ToolTip="Copiar ID de orden"
                         Click="BtnCopiar_Click">
@@ -302,12 +348,23 @@
                     </Grid>
                 </Button>
 
-                <TextBlock Text="{Binding TextoCompleto, Mode=OneWay}"
-                           VerticalAlignment="Center"
-                           FontSize="12.5"
-                           Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
-                           FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
-            </StackPanel>
+                <!-- 2 Renglones compactos -->
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding LineaPrincipal, Mode=OneWay}"
+                               FontSize="11.8"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip="{Binding TextoCompleto, Mode=OneWay}"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"
+                               FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+
+                    <TextBlock Text="{Binding LineaSecundaria, Mode=OneWay}"
+                               FontSize="10.5"
+                               Margin="0,1,0,0"
+                               Opacity="0.82"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
+                </StackPanel>
+            </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding TieneZona}" Value="True">
                     <Setter TargetName="GrupoCirculoCopiar" Property="Visibility" Value="Collapsed"/>
@@ -666,7 +723,7 @@
                                                 </Border>
                                             </StackPanel>
                                         </Expander.Header>
-                                        <ListBox x:Name="LstCerradas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesCerradas}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" Margin="8,4,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}"
+                                        <ListBox x:Name="LstCerradas" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesCerradas}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" Margin="8,4,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}"
                                                  ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
                                                  ItemTemplate="{StaticResource OrdenItemTemplate}"/>
                                     </Expander>
@@ -683,7 +740,7 @@
                                                 </Border>
                                             </StackPanel>
                                         </Expander.Header>
-                                        <ListBox x:Name="LstAbiertas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesAbiertas}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" Margin="8,4,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}"
+                                        <ListBox x:Name="LstAbiertas" ScrollViewer.HorizontalScrollBarVisibility="Disabled" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesAbiertas}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" Margin="8,4,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}"
                                                  ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
                                                  ItemTemplate="{StaticResource OrdenItemTemplate}"/>
                                     </Expander>
@@ -722,7 +779,8 @@
                                                         </Border>
                                                     </StackPanel>
                                                 </Expander.Header>
-                                                <ListBox PreviewMouseWheel="PropagarScrollMouseWheel"
+                                                <ListBox ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                                         PreviewMouseWheel="PropagarScrollMouseWheel"
                                                          ItemsSource="{Binding Ordenes}"
                                                          Background="Transparent"
                                                          BorderThickness="0"
@@ -730,7 +788,7 @@
                                                          MouseDoubleClick="LstCategorias_MouseDoubleClick"
                                                          SelectionChanged="LstCategorias_SelectionChanged"
                                                          PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                                         ItemContainerStyle="{StaticResource OrdenCategoriaListBoxItemStyle}"
                                                          ItemTemplate="{StaticResource OrdenItemTemplate}"/>
                                             </Expander>
                                         </DataTemplate>
@@ -763,7 +821,7 @@
                     </Border>
                 </StackPanel>
 
-                <!-- BUSCADOR EN LISTA CON LUPA -->
+                <!-- BUSCADOR EN LISTA CON LUPA + BOTÓN HISTORIAL -->
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
                     <TextBlock Text="Buscar:" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBox Width="150" Height="28"
@@ -781,6 +839,30 @@
                               Fill="{DynamicResource TextPrimaryBrush}"
                               Stretch="Uniform"
                               Width="13" Height="13"/>
+                    </Button>
+
+                    <!-- BOTÓN HISTORIAL -->
+                    <Button x:Name="BtnHistorial"
+                            Height="28"
+                            Margin="10,0,0,0"
+                            Padding="10,10"
+                            Click="BtnHistorial_Click"
+                            Style="{StaticResource IconButtonStyle}"
+                            ToolTip="Ver historial de movimientos en GIT">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE81C;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="12.5"
+                                       Foreground="{DynamicResource AccentPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="4,1,6,0"/>
+                            <TextBlock Text="Historial"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       FontSize="12"
+                                       Margin="0,4,4,4"
+                                       FontWeight="SemiBold"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
                     </Button>
                 </StackPanel>
             </Grid>
@@ -940,6 +1022,206 @@
                     </StackPanel>
                 </Border>
             </Popup>
+        </Grid>
+
+        <!-- DIÁLOGO MODAL DE HISTORIAL / STOCK / ALTA DE ORDEN (3 SOLAPAS) -->
+        <Grid x:Name="ModalHistorialOverlay"
+              Grid.Row="0"
+              Grid.RowSpan="2"
+              Panel.ZIndex="100"
+              Margin="-12"
+              Background="#88090D16"
+              Visibility="Collapsed"
+              MouseLeftButtonDown="ModalHistorialOverlay_MouseLeftButtonDown">
+
+            <Border Width="1020"
+                    Height="600"
+                    Background="{DynamicResource BgCardBrush}"
+                    BorderBrush="{DynamicResource BorderStrongBrush}"
+                    BorderThickness="1.2"
+                    CornerRadius="12"
+                    Padding="16,12"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    MouseLeftButtonDown="ModalHistorialCard_MouseLeftButtonDown">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.4"/>
+                </Border.Effect>
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Cabecera del Modal -->
+                    <Grid Grid.Row="0" Margin="0,0,0,10">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE81C;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="16"
+                                       Foreground="{DynamicResource AccentPrimaryBrush}"
+                                       VerticalAlignment="Center"
+                                       Margin="0,1,8,0"/>
+                            <TextBlock Text="Consulta de Historial, Stock y Alta de Venta"
+                                       FontSize="15"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"
+                                       VerticalAlignment="Center"/>
+                            <Border x:Name="BadgeArticuloDetectado"
+                                    Visibility="Collapsed"
+                                    Background="#10B981"
+                                    CornerRadius="10"
+                                    Padding="9,2"
+                                    Margin="12,0,0,0"
+                                    VerticalAlignment="Center">
+                                <TextBlock x:Name="TxtArticuloDetectado"
+                                           Text="Artículo ID: -"
+                                           Foreground="White"
+                                           FontSize="11.5"
+                                           FontWeight="Bold"/>
+                            </Border>
+                        </StackPanel>
+
+                        <!-- Botón X para cerrar -->
+                        <Button x:Name="BtnCerrarModalHistorial"
+                                Width="30" Height="30"
+                                HorizontalAlignment="Right"
+                                VerticalAlignment="Center"
+                                Click="BtnCerrarModalHistorial_Click"
+                                Style="{StaticResource IconButtonStyle}"
+                                ToolTip="Cerrar (Esc)">
+                            <TextBlock Text="&#xE711;"
+                                       FontFamily="Segoe MDL2 Assets"
+                                       FontSize="11.5"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </Button>
+                    </Grid>
+
+                    <!-- CONTENEDOR DE LAS 3 SOLAPAS -->
+                    <Border Grid.Row="1"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1.2"
+                            CornerRadius="8"
+                            Background="{DynamicResource BgTabContainerBrush}"
+                            Padding="4">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                            </Grid.RowDefinitions>
+
+                            <!-- BARRA DE 3 SOLAPAS -->
+                            <Grid Grid.Row="0" Margin="2,0,2,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <!-- Solapa 1: Historial -->
+                                <Button x:Name="BtnTabModalHistorial"
+                                        Grid.Column="0"
+                                        Height="32"
+                                        Cursor="Hand"
+                                        Click="BtnTabModalHistorial_Click"
+                                        FontWeight="SemiBold"
+                                        Margin="0,0,-8,0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid>
+                                                <Path x:Name="TabPath" Stretch="Fill"
+                                                      Fill="{DynamicResource BgCardBrush}"
+                                                      Stroke="{DynamicResource BorderStrongBrush}"
+                                                      StrokeThickness="0.8"
+                                                      Data="M 0,32 L 0,9 C 0,3 3,0 9,0 L 82,0 C 87,0 90,2 92,7 L 100,32 Z"/>
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,8,0"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <TextBlock x:Name="TxtTabModalHistorial" Text="Historial" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                </Button>
+
+                                <!-- Solapa 2: Stock según Historial (desactivada hasta que cargue un ID) -->
+                                <Button x:Name="BtnTabModalStock"
+                                        Grid.Column="1"
+                                        Height="32"
+                                        IsEnabled="False"
+                                        Cursor="Hand"
+                                        Click="BtnTabModalStock_Click"
+                                        FontWeight="SemiBold"
+                                        Margin="-6,0,-6,0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid>
+                                                <Path x:Name="TabPath" Stretch="Fill"
+                                                      Fill="{DynamicResource BgTabInactiveBrush}"
+                                                      Stroke="{DynamicResource BorderStrongBrush}"
+                                                      StrokeThickness="0.8"
+                                                      Data="M 0,32 L 0,9 C 0,3 3,0 9,0 L 82,0 C 87,0 90,2 92,7 L 100,32 Z"/>
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="2,1,6,0"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Ellipse x:Name="DotTabStock" Width="8" Height="8" Fill="#94A3B8" Margin="0,0,7,0" VerticalAlignment="Center"/>
+                                        <TextBlock x:Name="TxtTabModalStock" Text="Stock según Historial" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+
+                                <!-- Solapa 3: Orden de Venta Alta -->
+                                <Button x:Name="BtnTabModalVentaAlta"
+                                        Grid.Column="2"
+                                        Height="32"
+                                        Cursor="Hand"
+                                        Click="BtnTabModalVentaAlta_Click"
+                                        FontWeight="SemiBold"
+                                        Margin="-8,0,0,0">
+                                    <Button.Template>
+                                        <ControlTemplate TargetType="Button">
+                                            <Grid>
+                                                <Path x:Name="TabPath" Stretch="Fill"
+                                                      Fill="{DynamicResource BgTabInactiveBrush}"
+                                                      Stroke="{DynamicResource BorderStrongBrush}"
+                                                      StrokeThickness="0.8"
+                                                      Data="M 0,32 L 0,9 C 0,3 3,0 9,0 L 82,0 C 87,0 90,2 92,7 L 100,32 Z"/>
+                                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="6,1,4,0"/>
+                                            </Grid>
+                                        </ControlTemplate>
+                                    </Button.Template>
+                                    <TextBlock x:Name="TxtTabModalVentaAlta" Text="Orden de Venta Alta" Foreground="{DynamicResource TextMutedBrush}" VerticalAlignment="Center"/>
+                                </Button>
+                            </Grid>
+
+                            <!-- CONTENIDO DE LAS 3 SOLAPAS -->
+                            <Border Grid.Row="1"
+                                    Background="{DynamicResource BgCardBrush}"
+                                    CornerRadius="6"
+                                    Padding="6"
+                                    Margin="0,-1,0,0"
+                                    Panel.ZIndex="3">
+                                <Grid>
+                                    <!-- VISTA 1: WEBVIEW HISTORIAL -->
+                                    <Border x:Name="PanelWebHistorial" CornerRadius="6" ClipToBounds="True" Background="#F8FAFC" Visibility="Visible">
+                                        <wpf:WebView2 x:Name="WebHistorial"/>
+                                    </Border>
+
+                                    <!-- VISTA 2: WEBVIEW STOCK SEGÚN HISTORIAL -->
+                                    <Border x:Name="PanelWebStock" CornerRadius="6" ClipToBounds="True" Background="#F8FAFC" Visibility="Collapsed">
+                                        <wpf:WebView2 x:Name="WebStockOrden"/>
+                                    </Border>
+
+                                    <!-- VISTA 3: WEBVIEW ORDEN DE VENTA ALTA -->
+                                    <Border x:Name="PanelWebVentaAlta" CornerRadius="6" ClipToBounds="True" Background="#F8FAFC" Visibility="Collapsed">
+                                        <wpf:WebView2 x:Name="WebOrdenVentaAlta"/>
+                                    </Border>
+                                </Grid>
+                            </Border>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
         </Grid>
     </Grid>
 </Window>

@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace GITPolyByFabi198.Services
@@ -30,13 +31,20 @@ namespace GITPolyByFabi198.Services
                 HtmlDocument doc = new HtmlDocument();
                 doc.LoadHtml(htmlContent);
 
-                var ajaxNode = doc.DocumentNode.SelectSingleNode("//a[contains(@href, '/checkout?id=')]");
+                var ajaxNode = doc.DocumentNode.SelectSingleNode("//a[contains(@href, '/checkout?id=') or contains(@href, '/checkout/?id=')]");
 
                 string urlCalculada = ajaxNode != null
                     ? UrlModel.BaseUrl + ajaxNode.GetAttributeValue("href", "")
                     : urlOrden;
 
                 System.Diagnostics.Debug.WriteLine($"[SCRAPE AJAX] ¿Nodo encontrado?: {ajaxNode != null} | URL: {urlCalculada}");
+
+                string codFabricante = "";
+                if (ajaxNode != null)
+                {
+                    string idListaEmpaque = ExtraerIdListaEmpaque(doc);
+                    codFabricante = await ObtenerCodigoFabricanteDesdeFeederAsync(idListaEmpaque, "");
+                }
 
                 OrdenDetails detalles = new OrdenDetails
                 {
@@ -48,6 +56,7 @@ namespace GITPolyByFabi198.Services
                     Transporte = "Transporte: " + ExtractTdValue(doc, "Transporte"),
                     Notas = "Notas: " + ExtractTdValue(doc, "Notas"),
                     NotasInternas = "Notas Internas:\n" + ExtractTdValue(doc, "Notas Internas"),
+                    CodigoFabricante = !string.IsNullOrWhiteSpace(codFabricante) ? $"Cód. Fabricante: {codFabricante}" : "",
                     Etiqueta = await _labelService.CargarEtiquetaOrdenAsync(idOrden),
                     UrlAjaxCompleta = urlCalculada
                 };
@@ -66,6 +75,118 @@ namespace GITPolyByFabi198.Services
         {
             var node = doc.DocumentNode.SelectSingleNode($"//th[text()='{headerText}']/following-sibling::td");
             return node != null ? node.InnerText.Trim() : "";
+        }
+
+        private string ExtraerIdListaEmpaque(HtmlDocument doc)
+        {
+            // 1. Busca cualquier <a> que contenga checkout y id=
+            var nodos = doc.DocumentNode.SelectNodes("//a[contains(@href, 'checkout')]");
+            if (nodos != null)
+            {
+                foreach (var n in nodos)
+                {
+                    string href = n.GetAttributeValue("href", "");
+                    var match = Regex.Match(href, @"[?&]id=(\d+)");
+                    if (match.Success)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"[PACKING ID] Encontrado en href '{href}' -> ID: {match.Groups[1].Value}");
+                        return match.Groups[1].Value;
+                    }
+                }
+            }
+
+            // 2. Fallback: busca en todo el HTML por si viene en un onclick o script
+            var matchHtml = Regex.Match(doc.DocumentNode.OuterHtml, @"checkout/?\?id=(\d+)");
+            if (matchHtml.Success)
+            {
+                System.Diagnostics.Debug.WriteLine($"[PACKING ID] Encontrado en HTML -> ID: {matchHtml.Groups[1].Value}");
+                return matchHtml.Groups[1].Value;
+            }
+
+            System.Diagnostics.Debug.WriteLine("[PACKING ID] NO encontrado en el HTML de la orden.");
+            return "";
+        }
+
+        private string LimpiarHtml(string textoHtml)
+        {
+            if (string.IsNullOrWhiteSpace(textoHtml)) return "";
+            var doc = new HtmlDocument();
+            doc.LoadHtml(textoHtml);
+            return WebUtility.HtmlDecode(doc.DocumentNode.InnerText).Trim();
+        }
+
+        private async Task<string> ObtenerCodigoFabricanteDesdeFeederAsync(string idListaEmpaque, string nombreArticuloObjetivo)
+        {
+            try
+            {
+                if (string.IsNullOrWhiteSpace(idListaEmpaque)) return "";
+
+                string baseUrlLimpia = UrlModel.BaseUrl.TrimEnd('/');
+                string urlFeeder = $"{baseUrlLimpia}/modulos/sales_orders/checkout/sopl_items_feeder";
+
+                // 1. Llamada limpia idéntica al init de PaginatedAjaxGrid (solo search_params)
+                var formData = new Dictionary<string, string>
+        {
+            { "id", idListaEmpaque }
+        };
+
+                string jsonResponse = "";
+                try
+                {
+                    jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
+                }
+                catch
+                {
+                    // Fallback por si el endpoint requiere el parámetro de página basado en var_name ("items")
+                    var formDataPaginado = new Dictionary<string, string>
+            {
+                { "id", idListaEmpaque },
+                { "tg_paginate_items_no", "1" }
+            };
+                    jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formDataPaginado);
+                }
+
+                if (string.IsNullOrWhiteSpace(jsonResponse)) return "";
+
+                using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+                {
+                    JsonElement root = jsonDoc.RootElement;
+                    if (!root.TryGetProperty("items", out JsonElement itemsArray) || itemsArray.ValueKind != JsonValueKind.Array)
+                        return "";
+
+                    string primerMnfcValido = "";
+
+                    foreach (JsonElement item in itemsArray.EnumerateArray())
+                    {
+                        string mnfcRaw = item.TryGetProperty("mnfc", out JsonElement mnfcProp) ? (mnfcProp.GetString() ?? "") : "";
+                        string mnfcLimpio = LimpiarHtml(mnfcRaw);
+
+                        if (string.IsNullOrWhiteSpace(mnfcLimpio)) continue;
+
+                        if (string.IsNullOrEmpty(primerMnfcValido))
+                            primerMnfcValido = mnfcLimpio;
+
+                        if (!string.IsNullOrWhiteSpace(nombreArticuloObjetivo) &&
+                            item.TryGetProperty("description", out JsonElement descProp))
+                        {
+                            string descLimpia = LimpiarHtml(descProp.GetString() ?? "");
+                            if (descLimpia.IndexOf(nombreArticuloObjetivo, StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                nombreArticuloObjetivo.IndexOf(descLimpia, StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                return mnfcLimpio;
+                            }
+                        }
+                    }
+
+                    return primerMnfcValido;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[SOPL_ITEMS_FEEDER ERROR] {ex.Message}");
+            }
+
+            return "";
         }
 
         public async Task<List<OrderFlex>> ObtenerOrdenesFlexAbiertasAsync(string idTienda)
@@ -176,7 +297,6 @@ namespace GITPolyByFabi198.Services
                     var primeraFila = filasArticulos[0];
                     var celdaId = primeraFila.SelectSingleNode("./td[1]");
                     var celdaNombre = primeraFila.SelectSingleNode("./td[2]");
-                    // Buscamos el <input> de cantidad en td[3] (o por su atributo name terminado en .quantity)
                     var inputCantidad = primeraFila.SelectSingleNode("./td[3]//input")
                                         ?? primeraFila.SelectSingleNode(".//input[contains(@name, 'quantity')]");
 
@@ -190,18 +310,13 @@ namespace GITPolyByFabi198.Services
                         cantidadLimpia = ((int)cantNum).ToString();
                     }
 
-                    string sufijoId = !string.IsNullOrEmpty(idArticulo) ? $" ({idArticulo})" : "";
-                    string sufijoCantidad = !string.IsNullOrEmpty(cantidadLimpia) ? $" (x{cantidadLimpia})" : "";
-
-                    articuloScrapeado = $"{nombrePrimerArticulo}{sufijoId}{sufijoCantidad}";
-
                     bool tieneMother = false;
                     bool tieneGabinete = false;
                     bool tieneRam = false;
                     bool tieneSolido = false;
                     bool tieneMicro = false;
 
-                    if (filasArticulos.Count >= 5)
+                    if (filasArticulos.Count >= 3)
                     {
                         foreach (var fila in filasArticulos)
                         {
@@ -221,6 +336,21 @@ namespace GITPolyByFabi198.Services
                     if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
                     {
                         articuloScrapeado = "PC";
+                    }
+                    else if (tieneMicro && tieneRam && tieneMother)
+                    {
+                        articuloScrapeado = "Combo";
+                    }
+                    else
+                    {
+                        string idListaEmpaque = ExtraerIdListaEmpaque(doc);
+                        string codigoFabricante = await ObtenerCodigoFabricanteDesdeFeederAsync(idListaEmpaque, nombrePrimerArticulo);
+
+                        string sufijoCodFab = !string.IsNullOrWhiteSpace(codigoFabricante) ? $" [{codigoFabricante}]" : "";
+                        string sufijoId = !string.IsNullOrEmpty(idArticulo) ? $" ({idArticulo})" : "";
+                        string sufijoCantidad = !string.IsNullOrEmpty(cantidadLimpia) ? $" (x{cantidadLimpia})" : "";
+
+                        articuloScrapeado = $"{nombrePrimerArticulo}{sufijoCodFab}{sufijoId}{sufijoCantidad}";
                     }
                 }
 

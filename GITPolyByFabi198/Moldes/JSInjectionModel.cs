@@ -34,6 +34,107 @@ namespace GITPolyByFabi198.Moldes
                     }})();";
         }
 
+        public const string ScriptFocusHistorial = @"
+    (function() {
+        const res = document.evaluate('/html/body/div[4]/form/table/tbody/tr[1]/td/input', document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);
+        const input = res.singleNodeValue;
+        if (input) {
+            input.focus();
+            input.select();
+        }
+    })();";
+
+        public const string ScriptHistorialYExtraerArticuloId = @"
+    (function() {
+        const res = document.evaluate('/html/body/div[4]/form/table/tbody/tr[1]/td/input', document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null);
+        const input = res.singleNodeValue;
+        if (input) {
+            input.focus();
+            input.select();
+        }
+
+        let articuloId = '';
+        const celdas = document.querySelectorAll('td, th');
+        for (let i = 0; i < celdas.length - 1; i++) {
+            const texto = (celdas[i].innerText || '').trim().toLowerCase();
+            if (texto === 'articulo id' || texto === 'artículo id') {
+                articuloId = (celdas[i + 1].innerText || '').trim();
+                break;
+            }
+        }
+        return articuloId;
+    })();";
+
+        public const string ScriptInitVentaAlta = @"
+    (function() {
+        const getByXPath = (xp) => document.evaluate(xp, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+        const inputCliente = document.getElementById('form_customer');
+        if (inputCliente && !inputCliente.value) {
+            inputCliente.value = '142';
+            inputCliente.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        const tabArticulos = getByXPath('/html/body/div[4]/div[3]/ul/li[2]/a');
+        if (tabArticulos) tabArticulos.click();
+
+        const inputBuscar = document.getElementById('search_form_s');
+        if (inputBuscar) inputBuscar.focus();
+    })();";
+
+        public const string ScriptFocusBuscarArticulo = "document.getElementById('search_form_s')?.focus();";
+
+        public static string GenerarScriptBuscarStockPorId(string articuloId) => $@"
+    (function() {{
+        const getByXPath = (xp) => document.evaluate(xp, document, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null).singleNodeValue;
+
+        const inputCliente = document.getElementById('form_customer');
+        if (inputCliente) {{
+            inputCliente.value = '142';
+            inputCliente.dispatchEvent(new Event('change', {{ bubbles: true }}));
+            inputCliente.dispatchEvent(new Event('blur', {{ bubbles: true }}));
+        }}
+
+        const tabArticulos = getByXPath('/html/body/div[4]/div[3]/ul/li[2]/a');
+        if (tabArticulos) tabArticulos.click();
+
+        const selectTipo = document.getElementById('search_form_search_type');
+        if (selectTipo) selectTipo.value = 'Item ID';
+
+        const inputBuscar = document.getElementById('search_form_s');
+        if (inputBuscar) {{
+            inputBuscar.focus();
+            inputBuscar.value = '{articuloId}';
+        }}
+
+        setTimeout(() => {{
+            const btnBuscar = document.getElementById('search_form_submit');
+            if (btnBuscar) btnBuscar.click();
+        }}, 250);
+
+        let intentosResultado = 0;
+        const timerResultado = setInterval(() => {{
+            intentosResultado++;
+            const filaResultado = getByXPath('/html/body/div[4]/div[3]/div[2]/div[1]/table/tbody/tr/td[2]/div/div/table/tbody/tr');
+            if (filaResultado && filaResultado.innerText.trim() !== '') {{
+                clearInterval(timerResultado);
+                filaResultado.click();
+
+                let intentosStock = 0;
+                const timerStock = setInterval(() => {{
+                    intentosStock++;
+                    const tabStocks = getByXPath('/html/body/div[4]/div[3]/div[2]/div[2]/div/div[3]/ul/li[2]/a');
+                    if (tabStocks) {{
+                        clearInterval(timerStock);
+                        tabStocks.click();
+                    }} else if (intentosStock > 30) {{
+                        clearInterval(timerStock);
+                    }}
+                }}, 250);
+            }} else if (intentosResultado > 30) {{
+                clearInterval(timerResultado);
+            }}
+        }}, 250);
+    }})();";
+
         public static string scriptAutoSelection = @"
                         var cb = document.getElementById('auto_select');
                         if (cb) {
@@ -54,5 +155,7 @@ namespace GITPolyByFabi198.Moldes
                     }
                     return 'Botón no encontrado';
                 })();";
+
+
     }
 }
