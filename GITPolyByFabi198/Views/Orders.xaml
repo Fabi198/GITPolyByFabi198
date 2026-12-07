@@ -5,8 +5,9 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:converters="clr-namespace:GITPolyByFabi198.Converters"
+        xmlns:services="clr-namespace:GITPolyByFabi198.Services"
         mc:Ignorable="d"
-        Background="#F1F5F9"
+        Background="{DynamicResource BgWindowBrush}"
         FontFamily="pack://application:,,,/Assets/Fonts/#Montserrat, Montserrat, Segoe UI"
         Icon="pack://application:,,,/Assets/logo_main.ico"
         Title="Orders" Height="650" Width="1150">
@@ -16,9 +17,10 @@
 
         <!-- Estilo redondeado reutilizable para TextBox -->
         <Style x:Key="RoundedTextBoxStyle" TargetType="TextBox">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#0F172A"/>
-            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="Background" Value="{DynamicResource BgInputBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Padding" Value="8,0"/>
             <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -34,10 +36,10 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#94A3B8"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
                             </Trigger>
                             <Trigger Property="IsKeyboardFocused" Value="True">
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#2563EB"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}"/>
                                 <Setter TargetName="Bd" Property="BorderThickness" Value="1.5"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -48,8 +50,8 @@
 
         <!-- Estilo redondeado reutilizable para botones de ícono -->
         <Style x:Key="IconButtonStyle" TargetType="Button">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="Background" Value="{DynamicResource BgCardBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
@@ -64,11 +66,11 @@
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#E2E8F0"/>
-                                <Setter TargetName="Bd" Property="BorderBrush" Value="#94A3B8"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHoverBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
                             </Trigger>
                             <Trigger Property="IsPressed" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#CBD5E1"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgTabInactiveBrush}"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -82,23 +84,23 @@
             <Setter Property="Padding" Value="10,7"/>
             <Setter Property="Margin" Value="4,2"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
-            <Setter Property="Foreground" Value="#0F172A"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ComboBoxItem">
                         <Border x:Name="Bd"
-                        Background="Transparent"
-                        CornerRadius="5"
-                        Padding="{TemplateBinding Padding}">
+                                Background="Transparent"
+                                CornerRadius="5"
+                                Padding="{TemplateBinding Padding}">
                             <ContentPresenter VerticalAlignment="Center"/>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsHighlighted" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#F1F5F9"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgSubCardBrush}"/>
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="Bd" Property="Background" Value="#E2E8F0"/>
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHoverBrush}"/>
                                 <Setter Property="FontWeight" Value="Bold"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
@@ -109,9 +111,9 @@
 
         <!-- Estilo moderno y redondeado para el ComboBox -->
         <Style x:Key="ModernComboBoxStyle" TargetType="ComboBox">
-            <Setter Property="Background" Value="White"/>
-            <Setter Property="Foreground" Value="#0F172A"/>
-            <Setter Property="BorderBrush" Value="#CBD5E1"/>
+            <Setter Property="Background" Value="{DynamicResource BgCardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
             <Setter Property="BorderThickness" Value="1.2"/>
             <Setter Property="FontWeight" Value="SemiBold"/>
             <Setter Property="FontSize" Value="12.5"/>
@@ -129,8 +131,8 @@
                                 <ToggleButton.Template>
                                     <ControlTemplate TargetType="ToggleButton">
                                         <Border x:Name="MainBorder"
-                                                Background="White"
-                                                BorderBrush="#CBD5E1"
+                                                Background="{DynamicResource BgCardBrush}"
+                                                BorderBrush="{DynamicResource BorderSubtleBrush}"
                                                 BorderThickness="1.2"
                                                 CornerRadius="6"
                                                 Padding="10,0,8,0">
@@ -141,7 +143,7 @@
                                                 </Grid.ColumnDefinitions>
                                                 <Path Grid.Column="1"
                                                       Data="M 0,0 L 4.5,4.5 L 9,0"
-                                                      Stroke="#475569"
+                                                      Stroke="{DynamicResource TextMutedBrush}"
                                                       StrokeThickness="1.8"
                                                       StrokeStartLineCap="Round"
                                                       StrokeEndLineCap="Round"
@@ -151,11 +153,11 @@
                                         </Border>
                                         <ControlTemplate.Triggers>
                                             <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="#94A3B8"/>
-                                                <Setter TargetName="MainBorder" Property="Background" Value="#F8FAFC"/>
+                                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
+                                                <Setter TargetName="MainBorder" Property="Background" Value="{DynamicResource BgSubCardBrush}"/>
                                             </Trigger>
                                             <Trigger Property="IsChecked" Value="True">
-                                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="#2563EB"/>
+                                                <Setter TargetName="MainBorder" Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}"/>
                                                 <Setter TargetName="MainBorder" Property="BorderThickness" Value="1.5"/>
                                             </Trigger>
                                         </ControlTemplate.Triggers>
@@ -165,13 +167,13 @@
 
                             <!-- Contenido seleccionado -->
                             <ContentPresenter x:Name="ContentSite"
-                  IsHitTestVisible="False"
-                  Content="{TemplateBinding SelectionBoxItem}"
-                  ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
-                  TextElement.Foreground="#0F172A"
-                  Margin="10,0,28,0"
-                  VerticalAlignment="Center"
-                  HorizontalAlignment="Left"/>
+                                              IsHitTestVisible="False"
+                                              Content="{TemplateBinding SelectionBoxItem}"
+                                              ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                              TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
+                                              Margin="10,0,28,0"
+                                              VerticalAlignment="Center"
+                                              HorizontalAlignment="Left"/>
 
                             <!-- Menú desplegable flotante redondeado -->
                             <Popup x:Name="Popup"
@@ -184,14 +186,14 @@
                                 <Border x:Name="DropDownBorder"
                                         MinWidth="{TemplateBinding ActualWidth}"
                                         MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                        Background="White"
-                                        BorderBrush="#CBD5E1"
+                                        Background="{DynamicResource BgCardBrush}"
+                                        BorderBrush="{DynamicResource BorderSubtleBrush}"
                                         BorderThickness="1.2"
                                         CornerRadius="8"
                                         Padding="0,4"
                                         Margin="0,0,6,8">
                                     <Border.Effect>
-                                        <DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.15"/>
+                                        <DropShadowEffect BlurRadius="12" ShadowDepth="3" Opacity="0.2"/>
                                     </Border.Effect>
                                     <ScrollViewer SnapsToDevicePixels="True" VerticalScrollBarVisibility="Auto">
                                         <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Contained"/>
@@ -210,23 +212,35 @@
                 <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightBrushKey}" Color="#1E293B"/>
                 <SolidColorBrush x:Key="{x:Static SystemColors.InactiveSelectionHighlightTextBrushKey}" Color="#FFFFFF"/>
             </Style.Resources>
-            <Setter Property="Foreground" Value="#0F172A"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
             <Setter Property="Background" Value="{Binding Tienda, Converter={StaticResource ShopToColorConverter}}"/>
             <Setter Property="Padding" Value="6,4"/>
             <Setter Property="Margin" Value="0,1"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="ListBoxItem">
-                        <Border x:Name="ItemBorder"
-                                Background="{TemplateBinding Background}"
-                                Padding="{TemplateBinding Padding}"
-                                CornerRadius="5">
-                            <ContentPresenter/>
-                        </Border>
+                        <StackPanel>
+                            <!-- Línea separadora sutil cuando cambia el ID respecto a la orden anterior -->
+                            <Border x:Name="SeparadorId"
+                                    Height="1"
+                                    Background="{DynamicResource BorderSubtleBrush}"
+                                    Margin="2,4,2,5"
+                                    Visibility="Collapsed"/>
+
+                            <Border x:Name="ItemBorder"
+                                    Background="{TemplateBinding Background}"
+                                    Padding="{TemplateBinding Padding}"
+                                    CornerRadius="5">
+                                <ContentPresenter/>
+                            </Border>
+                        </StackPanel>
                         <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding TieneSeparadorAbiertas}" Value="True">
+                                <Setter TargetName="SeparadorId" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
                             <Trigger Property="IsSelected" Value="True">
-                                <Setter TargetName="ItemBorder" Property="Background" Value="#1E293B"/>
-                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                                <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource BgSelectedRowBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextSelectedRowBrush}"/>
                                 <Setter Property="FontWeight" Value="SemiBold"/>
                             </Trigger>
                             <DataTrigger Binding="{Binding IsPressed, RelativeSource={RelativeSource AncestorType=Button}}" Value="True">
@@ -242,20 +256,37 @@
         <!-- Plantilla visual compartida: muestra badge de Zona en Flex o ícono de copiar en otras tiendas -->
         <DataTemplate x:Key="OrdenItemTemplate">
             <StackPanel Orientation="Horizontal" Margin="1">
-                <Button Width="20" Height="20" Margin="0,0,7,0" Padding="0"
-                        Background="Transparent" BorderThickness="0" Cursor="Hand"
+                <Button Width="21" Height="21" Margin="0,0,7,0"
+                        Cursor="Hand"
                         ToolTip="Copiar ID de orden"
                         Click="BtnCopiar_Click">
-                    <Grid>
-                        <!-- Ícono de portapapeles / copiar (visible solo cuando NO es Flex / no tiene zona) -->
-                        <Path x:Name="IconoCopiar"
-                              Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"
-                              Fill="#475569" Stretch="Uniform" Width="13" Height="13"
-                              Visibility="Visible"/>
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Grid Background="Transparent">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </ControlTemplate>
+                    </Button.Template>
 
-                        <!-- Badge con número de zona o 'C' de CABA y borde negro (visible cuando tiene Zona) -->
+                    <Grid>
+                        <!-- CÍRCULO CON EL COLOR DE LA FECHA + ÍCONO DE COPIAR ADENTRO -->
+                        <Grid x:Name="GrupoCirculoCopiar" Width="20" Height="20" Visibility="Visible">
+                            <Ellipse x:Name="CirculoFecha"
+                                     Stroke="{DynamicResource TextSecondaryBrush}"
+                                     StrokeThickness="1.3"
+                                     Fill="{Binding ColorEstadoFechaHex}"/>
+                            <Path x:Name="IconoCopiar"
+                                  Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"
+                                  Fill="{DynamicResource TextPrimaryBrush}"
+                                  Stretch="Uniform"
+                                  Width="10" Height="10"
+                                  HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                        </Grid>
+
+                        <!-- BADGE DE ZONA (SOLO PARA FLEX) -->
                         <Border x:Name="BadgeZona"
-                                Width="19" Height="19"
+                                Width="20" Height="20"
                                 CornerRadius="4"
                                 BorderBrush="#0F172A"
                                 BorderThickness="1.2"
@@ -279,13 +310,15 @@
             </StackPanel>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding TieneZona}" Value="True">
-                    <Setter TargetName="IconoCopiar" Property="Visibility" Value="Collapsed"/>
+                    <Setter TargetName="GrupoCirculoCopiar" Property="Visibility" Value="Collapsed"/>
                 </DataTrigger>
                 <MultiDataTrigger>
                     <MultiDataTrigger.Conditions>
                         <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True"/>
                         <Condition Binding="{Binding TieneZona}" Value="False"/>
+                        <Condition Binding="{Binding ColorEstadoFechaHex}" Value="Transparent"/>
                     </MultiDataTrigger.Conditions>
+                    <Setter TargetName="CirculoFecha" Property="Stroke" Value="#FFFFFF"/>
                     <Setter TargetName="IconoCopiar" Property="Fill" Value="#FFFFFF"/>
                 </MultiDataTrigger>
             </DataTemplate.Triggers>
@@ -359,7 +392,7 @@
                             Style="{StaticResource IconButtonStyle}"
                             ToolTip="Confirmar Selección">
                         <Path Data="M19,3H14.5V5H19V12H11V8.5L4,13.5L11,18.5V15H21V5A2,2 0 0,0 19,3Z"
-                              Fill="#1E293B"
+                              Fill="{DynamicResource TextPrimaryBrush}"
                               Stretch="Uniform"
                               Width="16" Height="16"/>
                     </Button>
@@ -367,15 +400,15 @@
 
                 <!-- BÚSQUEDA DE ORDEN CON LUPA -->
                 <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                    <TextBlock Text="ID Orden:" Foreground="#334155" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock Text="ID Orden:" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,8,0"/>
                     <TextBox Name="OrderIdTextBox" Width="180" Height="32"
                              Style="{StaticResource RoundedTextBoxStyle}"
                              PreviewKeyDown="TxtSearchOrder_KeyDown"/>
                     <Button Name="SearchOrderButton" Click="SearchOrderButton_Click"
                             Width="32" Height="32"
                             Margin="6,0,0,0"
-                            Background="#1E293B"
-                            BorderBrush="#1E293B"
+                            Background="{DynamicResource AccentPrimaryBrush}"
+                            BorderBrush="{DynamicResource AccentPrimaryBrush}"
                             Cursor="Hand"
                             ToolTip="Buscar Orden">
                         <Button.Template>
@@ -386,7 +419,7 @@
                                 </Border>
                                 <ControlTemplate.Triggers>
                                     <Trigger Property="IsMouseOver" Value="True">
-                                        <Setter TargetName="Bd" Property="Background" Value="#334155"/>
+                                        <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentPrimaryHoverBrush}"/>
                                     </Trigger>
                                 </ControlTemplate.Triggers>
                             </ControlTemplate>
@@ -395,8 +428,14 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- DERECHA: CERRAR SESIÓN + PERFIL ACTIVO -->
+            <!-- DERECHA: SWITCH TEMA + CERRAR SESIÓN + PERFIL ACTIVO -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Switch Modo Claro / Oscuro en vivo -->
+                <ToggleButton Margin="0,0,12,0"
+                              VerticalAlignment="Center"
+                              Style="{StaticResource ThemeSwitchStyle}"
+                              IsChecked="{Binding EsModoOscuro, Source={x:Static services:ThemeService.Instance}, Mode=TwoWay}"/>
+
                 <Button x:Name="BtnLogout"
                         VerticalAlignment="Center"
                         Padding="14,7"
@@ -422,19 +461,18 @@
                     </Button.Template>
                 </Button>
 
-                <!-- INDICADOR DE PERFIL INICIADO (ÍCONO REDONDO + SELLO BETA TESTER + NOMBRE) -->
+                <!-- INDICADOR DE PERFIL INICIADO -->
                 <Border Margin="14,0,0,0"
                         Padding="6,4,14,4"
                         CornerRadius="20"
-                        Background="White"
-                        BorderBrush="#CBD5E1"
+                        Background="{DynamicResource BgCardBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
                         BorderThickness="1.2"
                         VerticalAlignment="Center"
                         ToolTip="Sesión activa">
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Avatar redondo -->
                         <Grid Width="28" Height="28" Margin="0,0,8,0">
-                            <Ellipse Fill="#4A6572" Stroke="#1E293B" StrokeThickness="1"/>
+                            <Ellipse Fill="#4A6572" Stroke="{DynamicResource BorderStrongBrush}" StrokeThickness="1"/>
                             <TextBlock Text="{Binding InicialPerfilActivo}"
                                        Foreground="White"
                                        FontWeight="Bold"
@@ -447,7 +485,6 @@
                                 </Ellipse.Fill>
                             </Ellipse>
 
-                            <!-- Sello Beta Tester arriba a la derecha, inclinado -->
                             <Image Source="pack://application:,,,/Assets/beta_tester.png"
                                    Panel.ZIndex="10"
                                    Width="24"
@@ -464,9 +501,8 @@
                             </Image>
                         </Grid>
 
-                        <!-- Nombre del perfil -->
                         <TextBlock Text="{Binding NombrePerfilActivo}"
-                                   Foreground="#0F172A"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    FontWeight="SemiBold"
                                    FontSize="13"
                                    VerticalAlignment="Center"/>
@@ -491,10 +527,10 @@
 
                 <!-- CONTENEDOR GRANDE QUE ENVUELVE Y ENMARCA LAS SOLAPAS DESDE ARRIBA -->
                 <Border Grid.Row="0"
-                        BorderBrush="#CBD5E1"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
                         BorderThickness="1.2"
                         CornerRadius="8"
-                        Background="#E2E8F0"
+                        Background="{DynamicResource BgTabContainerBrush}"
                         Padding="4,4,4,4">
                     <Grid>
                         <Grid.RowDefinitions>
@@ -502,7 +538,7 @@
                             <RowDefinition Height="*"/>
                         </Grid.RowDefinitions>
 
-                        <!-- BARRA DE SOLAPAS TIPO CARPETA (IZQUIERDA REDONDEADA + DERECHA DIAGONAL) -->
+                        <!-- BARRA DE SOLAPAS TIPO CARPETA -->
                         <Grid Grid.Row="0" Margin="2,0,2,0">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="*"/>
@@ -520,15 +556,15 @@
                                 <Button.Style>
                                     <Style TargetType="Button">
                                         <Setter Property="Panel.ZIndex" Value="1"/>
-                                        <Setter Property="Background" Value="#CBD5E1"/>
-                                        <Setter Property="Foreground" Value="#475569"/>
+                                        <Setter Property="Background" Value="{DynamicResource BgTabInactiveBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
                                         <Setter Property="Template">
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="Button">
                                                     <Grid>
                                                         <Path Stretch="Fill"
                                                               Fill="{TemplateBinding Background}"
-                                                              Stroke="#94A3B8"
+                                                              Stroke="{DynamicResource BorderStrongBrush}"
                                                               StrokeThickness="0.8"
                                                               Data="M 0,32 L 0,9 C 0,3 3,0 9,0 L 82,0 C 87,0 90,2 92,7 L 100,32 Z"/>
                                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,1,10,0"/>
@@ -539,8 +575,8 @@
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding MostrarVistaGeneral}" Value="True">
                                                 <Setter Property="Panel.ZIndex" Value="2"/>
-                                                <Setter Property="Background" Value="White"/>
-                                                <Setter Property="Foreground" Value="#0F172A"/>
+                                                <Setter Property="Background" Value="{DynamicResource BgCardBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -560,15 +596,15 @@
                                 <Button.Style>
                                     <Style TargetType="Button">
                                         <Setter Property="Panel.ZIndex" Value="1"/>
-                                        <Setter Property="Background" Value="#CBD5E1"/>
-                                        <Setter Property="Foreground" Value="#94A3B8"/>
+                                        <Setter Property="Background" Value="{DynamicResource BgTabInactiveBrush}"/>
+                                        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
                                         <Setter Property="Template">
                                             <Setter.Value>
                                                 <ControlTemplate TargetType="Button">
                                                     <Grid>
                                                         <Path Stretch="Fill"
                                                               Fill="{TemplateBinding Background}"
-                                                              Stroke="#94A3B8"
+                                                              Stroke="{DynamicResource BorderStrongBrush}"
                                                               StrokeThickness="0.8"
                                                               Data="M 0,32 L 0,9 C 0,3 3,0 9,0 L 82,0 C 87,0 90,2 92,7 L 100,32 Z"/>
                                                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="4,1,8,0"/>
@@ -578,12 +614,12 @@
                                         </Setter>
                                         <Style.Triggers>
                                             <DataTrigger Binding="{Binding CategoriasListas}" Value="True">
-                                                <Setter Property="Foreground" Value="#065F46"/>
+                                                <Setter Property="Foreground" Value="#10B981"/>
                                             </DataTrigger>
                                             <DataTrigger Binding="{Binding MostrarVistaGeneral}" Value="False">
                                                 <Setter Property="Panel.ZIndex" Value="2"/>
-                                                <Setter Property="Background" Value="White"/>
-                                                <Setter Property="Foreground" Value="#0F172A"/>
+                                                <Setter Property="Background" Value="{DynamicResource BgCardBrush}"/>
+                                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
                                             </DataTrigger>
                                         </Style.Triggers>
                                     </Style>
@@ -606,10 +642,10 @@
                             </Button>
                         </Grid>
 
-                        <!-- VISTA 1: ABIERTAS Y CERRADAS (CONECTADA SIN CORTE A LA SOLAPA ACTIVA) -->
+                        <!-- VISTA 1: ABIERTAS Y CERRADAS -->
                         <Border x:Name="VistaGeneralBorder"
                                 Grid.Row="1"
-                                Background="White"
+                                Background="{DynamicResource BgCardBrush}"
                                 CornerRadius="6"
                                 Padding="8"
                                 Margin="0,-1,0,0"
@@ -618,36 +654,36 @@
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
                                 <StackPanel>
                                     <!-- EXPANDER CERRADAS -->
-                                    <Expander Name="ExpCerradas" Foreground="#0F172A" FontWeight="SemiBold"
+                                    <Expander Name="ExpCerradas" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"
                                               IsExpanded="{Binding IsExpCerradasExpanded, Mode=TwoWay}"
                                               Collapsed="ExpCerradas_Collapsed"
                                               Margin="0,0,0,10">
                                         <Expander.Header>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="Cerradas" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Cerradas" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                                                 <Border Background="#475569" CornerRadius="10" Padding="7,1" Margin="7,0,0,0" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding OrdenesCerradas.Count}" Foreground="White" FontSize="10.5" FontWeight="Bold"/>
                                                 </Border>
                                             </StackPanel>
                                         </Expander.Header>
-                                        <ListBox x:Name="LstCerradas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesCerradas}" Background="Transparent" BorderThickness="0" Foreground="#0F172A" Margin="8,4,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}"
+                                        <ListBox x:Name="LstCerradas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesCerradas}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" Margin="8,4,0,0" MouseDoubleClick="LstCerradas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenCerrada, Mode=TwoWay}"
                                                  ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
                                                  ItemTemplate="{StaticResource OrdenItemTemplate}"/>
                                     </Expander>
 
                                     <!-- EXPANDER ABIERTAS -->
-                                    <Expander Name="ExpAbiertas" Foreground="#0F172A" FontWeight="SemiBold"
+                                    <Expander Name="ExpAbiertas" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold"
                                               IsExpanded="{Binding IsExpAbiertasExpanded, Mode=TwoWay}"
                                               Collapsed="ExpAbiertas_Collapsed">
                                         <Expander.Header>
                                             <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                                                <TextBlock Text="Abiertas" VerticalAlignment="Center"/>
+                                                <TextBlock Text="Abiertas" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
                                                 <Border Background="#16A34A" CornerRadius="10" Padding="7,1" Margin="7,0,0,0" VerticalAlignment="Center">
                                                     <TextBlock Text="{Binding OrdenesAbiertas.Count}" Foreground="White" FontSize="10.5" FontWeight="Bold"/>
                                                 </Border>
                                             </StackPanel>
                                         </Expander.Header>
-                                        <ListBox x:Name="LstAbiertas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesAbiertas}" Background="Transparent" BorderThickness="0" Foreground="#0F172A" Margin="8,4,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}"
+                                        <ListBox x:Name="LstAbiertas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding OrdenesAbiertas}" Background="Transparent" BorderThickness="0" Foreground="{DynamicResource TextPrimaryBrush}" Margin="8,4,0,0" MouseDoubleClick="LstAbiertas_MouseDoubleClick" SelectedItem="{Binding SelectedOrdenAbierta, Mode=TwoWay}"
                                                  ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
                                                  ItemTemplate="{StaticResource OrdenItemTemplate}"/>
                                     </Expander>
@@ -655,10 +691,10 @@
                             </ScrollViewer>
                         </Border>
 
-                        <!-- VISTA 2: SEPARADOS POR ARTÍCULO -->
+                        <!-- VISTA 2: SEPARADOS POR ARTÍCULO (DINÁMICO DESDE CONFIGURACIÓN) -->
                         <Border x:Name="VistaCategoriasBorder"
                                 Grid.Row="1"
-                                Background="White"
+                                Background="{DynamicResource BgCardBrush}"
                                 CornerRadius="6"
                                 Padding="8"
                                 Margin="0,-1,0,0"
@@ -674,98 +710,32 @@
                                 </Style>
                             </Border.Style>
                             <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                <StackPanel>
-                                    <Expander Header="TVs y Monitores" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstMonitores" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMonitores}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Impresoras y Plotters" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstImpresoras" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatImpresoras}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Gabinetes" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstGabinetes" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatGabinetes}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Solidos" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstSolidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSolidos}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Memorias" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstMemorias" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMemorias}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Perifericos" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstMousesTeclados" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMousesTeclados}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Micros" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstMicros" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMicros}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Rigidos" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstRigidos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatRigidos}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="SDs, Pendrives y Externos" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstSdsExternos" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatSdsExternos}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="PCs" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstPcs" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatPcs}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Mothers y Placas de Video" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstMothersPlacas" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMothersPlacas}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Fuentes" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstFuentes" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatFuentes}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-
-                                    <Expander Header="Miscelaneous" Foreground="#0F172A" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
-                                        <ListBox x:Name="LstMiscelaneous" PreviewMouseWheel="PropagarScrollMouseWheel" ItemsSource="{Binding CatMiscelaneous}" Background="Transparent" BorderThickness="0"
-                                                 MouseDoubleClick="LstCategorias_MouseDoubleClick" SelectionChanged="LstCategorias_SelectionChanged" PreviewKeyDown="LstCategorias_PreviewKeyDown"
-                                                 ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
-                                                 ItemTemplate="{StaticResource OrdenItemTemplate}"/>
-                                    </Expander>
-                                </StackPanel>
+                                <ItemsControl x:Name="ItemsCategorias" ItemsSource="{Binding CategoriasAgrupadas}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Expander Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" IsExpanded="True" Margin="0,0,0,8">
+                                                <Expander.Header>
+                                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding NombreMostrar}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                                        <Border Background="#475569" CornerRadius="10" Padding="7,1" Margin="7,0,0,0" VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Ordenes.Count}" Foreground="White" FontSize="10.5" FontWeight="Bold"/>
+                                                        </Border>
+                                                    </StackPanel>
+                                                </Expander.Header>
+                                                <ListBox PreviewMouseWheel="PropagarScrollMouseWheel"
+                                                         ItemsSource="{Binding Ordenes}"
+                                                         Background="Transparent"
+                                                         BorderThickness="0"
+                                                         Margin="4,4,0,0"
+                                                         MouseDoubleClick="LstCategorias_MouseDoubleClick"
+                                                         SelectionChanged="LstCategorias_SelectionChanged"
+                                                         PreviewKeyDown="LstCategorias_PreviewKeyDown"
+                                                         ItemContainerStyle="{StaticResource OrdenListBoxItemStyle}"
+                                                         ItemTemplate="{StaticResource OrdenItemTemplate}"/>
+                                            </Expander>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
                             </ScrollViewer>
                         </Border>
                     </Grid>
@@ -775,11 +745,11 @@
                 <StackPanel Name="PanelProgresoCarga" Grid.Row="1" Margin="0,8,0,0" Visibility="{Binding MostrarProgressBar, Converter={StaticResource BoolToVis}}">
                     <Grid Margin="0,0,0,4">
                         <TextBlock Text="Poblando órdenes abiertas..."
-                                   Foreground="#334155" FontSize="11" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" FontWeight="SemiBold"
                                    HorizontalAlignment="Left"/>
 
                         <TextBlock Name="TxtEstadoCarga" Text="{Binding TxtEstadoCarga}"
-                                   Foreground="#64748B" FontSize="11"
+                                   Foreground="{DynamicResource TextMutedBrush}" FontSize="11"
                                    HorizontalAlignment="Right"/>
                     </Grid>
 
@@ -788,14 +758,14 @@
                                      Height="8"
                                      IsIndeterminate="True"
                                      BorderThickness="0"
-                                     Background="#CBD5E1"
+                                     Background="{DynamicResource BorderSubtleBrush}"
                                      Foreground="#E31E24"/>
                     </Border>
                 </StackPanel>
 
                 <!-- BUSCADOR EN LISTA CON LUPA -->
                 <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0" VerticalAlignment="Center">
-                    <TextBlock Text="Buscar:" Foreground="#334155" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
+                    <TextBlock Text="Buscar:" Foreground="{DynamicResource TextSecondaryBrush}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,6,0"/>
                     <TextBox Width="150" Height="28"
                              Name="TxtBuscarFiltro"
                              Style="{StaticResource RoundedTextBoxStyle}"
@@ -808,7 +778,7 @@
                             Style="{StaticResource IconButtonStyle}"
                             ToolTip="Ejecutar Búsqueda">
                         <Path Data="M9.5,3A6.5,6.5 0 0,1 16,9.5C16,11.11 15.41,12.59 14.44,13.73L14.71,14H15.5L20.5,19L19,20.5L14,15.5V14.71L13.73,14.44C12.59,15.41 11.11,16 9.5,16A6.5,6.5 0 0,1 3,9.5A6.5,6.5 0 0,1 9.5,3M9.5,5C7,5 5,7 5,9.5C5,12 7,14 9.5,14C12,14 14,12 14,9.5C14,7 12,5 9.5,5Z"
-                              Fill="#1E293B"
+                              Fill="{DynamicResource TextPrimaryBrush}"
                               Stretch="Uniform"
                               Width="13" Height="13"/>
                     </Button>
@@ -818,10 +788,10 @@
             <!-- PANEL DERECHO: DETALLES Y WEBVIEW2 -->
             <Border Name="OrderDetails" Visibility="{Binding MostrarDetalles, Converter={StaticResource BoolToVis}}"
                     Grid.Column="1"
-                    BorderBrush="#CBD5E1"
+                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                     BorderThickness="1.2"
                     CornerRadius="8"
-                    Background="White"
+                    Background="{DynamicResource BgCardBrush}"
                     Margin="4,0,0,0"
                     Padding="12">
                 <Grid>
@@ -837,12 +807,12 @@
                         </Grid.ColumnDefinitions>
 
                         <StackPanel Grid.Column="0">
-                            <TextBlock x:Name="TxtTituloOrden" Text="{Binding DetallesActuales.Titulo}" Foreground="#0F172A" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,4"/>
-                            <TextBlock x:Name="TxtFechaOrden" Text="{Binding DetallesActuales.Fecha}" Foreground="#334155" FontSize="12" Margin="0,2"/>
-                            <TextBlock x:Name="TxtClienteOrden" Text="{Binding DetallesActuales.Cliente}" Foreground="#334155" FontSize="12" Margin="0,2"/>
-                            <TextBlock x:Name="TxtTransporteOrden" Text="{Binding DetallesActuales.Transporte}" Foreground="#334155" FontSize="12" Margin="0,2"/>
-                            <TextBlock x:Name="TxtNotasOrden" Text="{Binding DetallesActuales.Notas}" Foreground="#334155" FontSize="12" Margin="0,2"/>
-                            <TextBlock x:Name="TxtNotasInternasOrden" Text="{Binding DetallesActuales.NotasInternas}" Foreground="#334155" FontSize="12" Margin="0,2"/>
+                            <TextBlock x:Name="TxtTituloOrden" Text="{Binding DetallesActuales.Titulo}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="14.5" FontWeight="Bold" Margin="0,0,0,4"/>
+                            <TextBlock x:Name="TxtFechaOrden" Text="{Binding DetallesActuales.Fecha}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2"/>
+                            <TextBlock x:Name="TxtClienteOrden" Text="{Binding DetallesActuales.Cliente}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2"/>
+                            <TextBlock x:Name="TxtTransporteOrden" Text="{Binding DetallesActuales.Transporte}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2"/>
+                            <TextBlock x:Name="TxtNotasOrden" Text="{Binding DetallesActuales.Notas}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2"/>
+                            <TextBlock x:Name="TxtNotasInternasOrden" Text="{Binding DetallesActuales.NotasInternas}" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="12" Margin="0,2"/>
                         </StackPanel>
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Top">
@@ -873,10 +843,10 @@
                                     Content="Cerrar Orden"
                                     Padding="16,6"
                                     Margin="0,6,0,0"
-                                    Background="White"
-                                    BorderBrush="#CBD5E1"
+                                    Background="{DynamicResource BgCardBrush}"
+                                    BorderBrush="{DynamicResource BorderSubtleBrush}"
                                     BorderThickness="1.2"
-                                    Foreground="#0F172A"
+                                    Foreground="{DynamicResource TextPrimaryBrush}"
                                     FontWeight="SemiBold"
                                     Cursor="Hand">
                                 <Button.Template>
@@ -904,7 +874,7 @@
 
                     <!-- CONTENEDOR DEL WEBVIEW2 + GABO APOYADO ARRIBA A LA DERECHA -->
                     <Grid Grid.Row="1">
-                        <Border BorderBrush="#94A3B8" BorderThickness="1.5" CornerRadius="8" Background="#F8FAFC" ClipToBounds="True">
+                        <Border BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1.5" CornerRadius="8" Background="#F8FAFC" ClipToBounds="True">
                             <wpf:WebView2 x:Name="WebPreview"/>
                         </Border>
 
@@ -922,15 +892,15 @@
                 </Grid>
             </Border>
 
-            <!-- POPUP CON RUEDITA DE CARGA (SE DIBUJA SIEMPRE POR ENCIMA DEL WEBVIEW2) -->
+            <!-- POPUP CON RUEDITA DE CARGA -->
             <Popup x:Name="PopupAccionEnCurso"
                    PlacementTarget="{Binding ElementName=OrderDetails}"
                    Placement="Center"
                    AllowsTransparency="True"
                    StaysOpen="True"
                    IsOpen="False">
-                <Border Background="White"
-                        BorderBrush="#CBD5E1"
+                <Border Background="{DynamicResource BgCardBrush}"
+                        BorderBrush="{DynamicResource BorderSubtleBrush}"
                         BorderThickness="1.5"
                         CornerRadius="10"
                         Padding="28,20"
@@ -939,9 +909,8 @@
                         <DropShadowEffect BlurRadius="15" ShadowDepth="3" Opacity="0.25"/>
                     </Border.Effect>
                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                        <!-- Ruedita giratoria -->
                         <Grid Width="28" Height="28" Margin="0,0,14,0">
-                            <Ellipse Stroke="#E2E8F0" StrokeThickness="3.5"/>
+                            <Ellipse Stroke="{DynamicResource BorderSubtleBrush}" StrokeThickness="3.5"/>
                             <Path Stroke="#E31E24" StrokeThickness="3.5" StrokeStartLineCap="Round" StrokeEndLineCap="Round"
                                   Data="M 14,2 A 12,12 0 0 1 26,14"
                                   RenderTransformOrigin="0.5,0.5">
@@ -964,7 +933,7 @@
 
                         <TextBlock x:Name="TxtMensajeAccion"
                                    Text="Procesando..."
-                                   Foreground="#0F172A"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    FontSize="15"
                                    FontWeight="SemiBold"
                                    VerticalAlignment="Center"/>

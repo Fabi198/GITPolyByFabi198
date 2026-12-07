@@ -50,14 +50,15 @@ namespace GITPolyByFabi198.Services
 
                 string carpetaAvatares = Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "GestionResellersDeposito", "Avatares");
+                    "GITPolyByFabi198", "Avatares");
 
                 if (!Directory.Exists(carpetaAvatares))
                     Directory.CreateDirectory(carpetaAvatares);
 
-                string rutaDestinoLocal = Path.Combine(carpetaAvatares, $"perfil_{username.ToLower()}.png");
+                // Nombre único por perfil para evitar colisiones o borrados cruzados
+                string idUnico = Guid.NewGuid().ToString("N").Substring(0, 8);
+                string rutaDestinoLocal = Path.Combine(carpetaAvatares, $"perfil_{username.ToLower()}_{idUnico}.png");
 
-                // 1. Leemos el frame con BitmapCacheOption.OnLoad para acceder a los metadatos EXIF
                 BitmapFrame frameOriginal;
                 using (FileStream stream = new FileStream(rutaOriginal, FileMode.Open, FileAccess.Read, FileShare.Read))
                 {
@@ -68,23 +69,30 @@ namespace GITPolyByFabi198.Services
                     frameOriginal = decoder.Frames[0];
                 }
 
-                // 2. Detectamos si la foto tiene rotación EXIF (típico de fotos de celular)
+                // Lectura segura de orientación EXIF (no falla con archivos PNG)
                 int anguloRotacion = 0;
-                if (frameOriginal.Metadata is BitmapMetadata metadata &&
-                    metadata.ContainsQuery("System.Photo.Orientation"))
+                try
                 {
-                    object orientacionObj = metadata.GetQuery("System.Photo.Orientation");
-                    if (orientacionObj != null)
+                    if (frameOriginal.Metadata is BitmapMetadata metadata &&
+                        metadata.ContainsQuery("System.Photo.Orientation"))
                     {
-                        ushort orientacion = Convert.ToUInt16(orientacionObj);
-                        anguloRotacion = orientacion switch
+                        object orientacionObj = metadata.GetQuery("System.Photo.Orientation");
+                        if (orientacionObj != null)
                         {
-                            6 => 90,   // Girada 90° en sentido horario
-                            3 => 180,  // Invertida 180°
-                            8 => 270,  // Girada 90° en sentido antihorario
-                            _ => 0
-                        };
+                            ushort orientacion = Convert.ToUInt16(orientacionObj);
+                            anguloRotacion = orientacion switch
+                            {
+                                6 => 90,
+                                3 => 180,
+                                8 => 270,
+                                _ => 0
+                            };
+                        }
                     }
+                }
+                catch
+                {
+                    anguloRotacion = 0;
                 }
 
                 BitmapSource imagenEnderezada = frameOriginal;
@@ -95,7 +103,6 @@ namespace GITPolyByFabi198.Services
                         new System.Windows.Media.RotateTransform(anguloRotacion));
                 }
 
-                // 3. Redimensionamos a 150x150 usando la imagen ya enderezada
                 double escalaX = 150.0 / imagenEnderezada.PixelWidth;
                 double escalaY = 150.0 / imagenEnderezada.PixelHeight;
 
@@ -117,6 +124,41 @@ namespace GITPolyByFabi198.Services
             {
                 System.Diagnostics.Debug.WriteLine($"Error optimizando avatar: {ex.Message}");
                 return null;
+            }
+        }
+
+        public static void EliminarPerfil(ProfileModel perfilAEliminar)
+        {
+            if (perfilAEliminar == null) return;
+
+            try
+            {
+                var perfiles = CargarPerfiles();
+
+                // Buscamos por Username (o por Nombre si Username viniera vacío)
+                var encontrado = perfiles.FirstOrDefault(p =>
+                    (!string.IsNullOrWhiteSpace(perfilAEliminar.Username) &&
+                     string.Equals(p.Username, perfilAEliminar.Username, StringComparison.OrdinalIgnoreCase)) ||
+                    (string.IsNullOrWhiteSpace(perfilAEliminar.Username) &&
+                     string.Equals(p.Nombre, perfilAEliminar.Nombre, StringComparison.OrdinalIgnoreCase)));
+
+                if (encontrado != null)
+                {
+                    perfiles.Remove(encontrado);
+                    GuardarPerfiles(perfiles);
+
+                    // Borramos su avatar local si existe y ningún otro perfil lo usa
+                    if (!string.IsNullOrWhiteSpace(encontrado.AvatarUrl) &&
+                        File.Exists(encontrado.AvatarUrl) &&
+                        !perfiles.Any(p => string.Equals(p.AvatarUrl, encontrado.AvatarUrl, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        try { File.Delete(encontrado.AvatarUrl); } catch { }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"Error al eliminar perfil: {ex.Message}");
             }
         }
     }

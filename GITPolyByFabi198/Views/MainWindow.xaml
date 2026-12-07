@@ -3,131 +3,219 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        xmlns:local="clr-namespace:GITPolyByFabi198" xmlns:views="clr-namespace:GITPolyByFabi198.Views"
+        xmlns:local="clr-namespace:GITPolyByFabi198"
+        xmlns:views="clr-namespace:GITPolyByFabi198.Views"
         mc:Ignorable="d"
+        Background="{DynamicResource BgWindowBrush}"
         Icon="pack://application:,,,/Assets/logo_main.ico"
         Title="Polytech - Gestión de Depósito" Height="450" Width="800">
     <Window.Resources>
-        <!-- Converter para controlar la visualización de la marca de Beta Tester -->
         <BooleanToVisibilityConverter x:Key="BoolToVis"/>
     </Window.Resources>
 
-    <Grid Background="#0F172A" Name="GridPrincipal">
+    <Grid Background="{DynamicResource BgWindowBrush}" Name="GridPrincipal">
         <Grid Name="ContenedorPerfiles" Visibility="Visible">
+            <!-- BOTÓN DE CONFIGURACIÓN GLOBAL -->
             <Button Click="BtnAjustesGlobal_Click" 
-        HorizontalAlignment="Right" 
-        VerticalAlignment="Top" 
-        Margin="25" 
-        Background="Transparent" 
-        BorderThickness="0" 
-        Cursor="Hand"
-        ToolTip="Configuración del Sistema">
+                    HorizontalAlignment="Right" 
+                    VerticalAlignment="Top" 
+                    Margin="20" 
+                    Panel.ZIndex="10"
+                    Background="Transparent" 
+                    BorderThickness="0" 
+                    Cursor="Hand"
+                    ToolTip="Configuración del Sistema">
                 <Button.Template>
                     <ControlTemplate TargetType="Button">
                         <Grid x:Name="ContenedorIcono" Width="45" Height="45">
-                            <Ellipse x:Name="FondoIcono" Fill="#1E293B" Opacity="0.6"/>
+                            <Ellipse x:Name="FondoIcono"
+                                     Fill="{DynamicResource BgCardBrush}"
+                                     Stroke="{DynamicResource BorderSubtleBrush}"
+                                     StrokeThickness="1"/>
 
-                            <TextBlock Text="&#xE713;" 
-                           FontFamily="Segoe MDL2 Assets" 
-                           FontSize="20" 
-                           Foreground="#94A3B8" 
-                           HorizontalAlignment="Center" 
-                           VerticalAlignment="Center"/>
+                            <TextBlock x:Name="IconoEngranaje"
+                                       Text="&#xE713;" 
+                                       FontFamily="Segoe MDL2 Assets" 
+                                       FontSize="20" 
+                                       Foreground="{DynamicResource TextMutedBrush}" 
+                                       HorizontalAlignment="Center" 
+                                       VerticalAlignment="Center"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="FondoIcono" Property="Fill" Value="#334155"/>
-                                <Setter TargetName="FondoIcono" Property="Opacity" Value="1"/>
-                                <Setter Property="Foreground" Value="#F9AA33"/>
+                                <Setter TargetName="FondoIcono" Property="Fill" Value="{DynamicResource BgHoverBrush}"/>
+                                <Setter TargetName="IconoEngranaje" Property="Foreground" Value="#F9AA33"/>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
                 </Button.Template>
             </Button>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
 
-                <ItemsControl x:Name="ItemsPerfiles">
-                    <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                            <StackPanel Orientation="Horizontal"/>
-                        </ItemsPanelTemplate>
-                    </ItemsControl.ItemsPanel>
+            <!-- VIEWBOX DOWNONLY: ESCALA PROPORCIONALMENTE SI HAY MUCHOS PERFILES -->
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" Margin="28,60,28,20">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ItemsControl x:Name="ItemsPerfiles">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <StackPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
 
-                    <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                            <Button Click="BtnPerfil_Click" Tag="{Binding}" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="15">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <StackPanel>
-                                            <!-- Encapsulamos el contenido del avatar en un Grid para superponer elementos -->
-                                            <Grid Width="160" Height="160">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <!-- Contenedor transparente en lugar de Button para permitir botones independientes adentro -->
+                                <Border x:Name="CardPerfil"
+                                        Background="Transparent"
+                                        Cursor="Hand"
+                                        Margin="14"
+                                        Tag="{Binding}"
+                                        MouseLeftButtonUp="CardPerfil_MouseLeftButtonUp">
+                                    <StackPanel>
+                                        <Grid Width="160" Height="160">
+                                            <!-- Aro exterior -->
+                                            <Ellipse x:Name="BordeFondo" 
+                                                     Stroke="{DynamicResource AccentPrimaryBrush}" 
+                                                     StrokeThickness="3" 
+                                                     Width="158" 
+                                                     Height="158"/>
 
-                                                <Ellipse x:Name="BordeFondo" 
-                                                         Stroke="#6366F1" 
-                                                         StrokeThickness="3" 
-                                                         Width="158" 
-                                                         Height="158"/>
+                                            <!-- Fondo de respaldo por si el perfil no tiene imagen -->
+                                            <Ellipse Width="146" Height="146" Fill="{DynamicResource BgCardBrush}"/>
+                                            <TextBlock Text="&#xE77B;"
+                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="54"
+                                                       Foreground="{DynamicResource TextMutedBrush}"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
 
-                                                <Ellipse Width="146" Height="146">
-                                                    <Ellipse.Fill>
-                                                        <ImageBrush ImageSource="{Binding AvatarUrl, TargetNullValue='https://placehold.co/150x150/312e81/ffffff?text=User'}" 
-                                                                    Stretch="UniformToFill"/>
-                                                    </Ellipse.Fill>
-                                                </Ellipse>
+                                            <!-- Foto del perfil -->
+                                            <Ellipse Width="146" Height="146">
+                                                <Ellipse.Fill>
+                                                    <ImageBrush ImageSource="{Binding AvatarUrl}" Stretch="UniformToFill"/>
+                                                </Ellipse.Fill>
+                                            </Ellipse>
 
-                                                <!-- Sello Beta Tester arriba a la derecha, inclinado, superpuesto -->
-                                                <Image Source="pack://application:,,,/Assets/beta_tester.png"
-       Panel.ZIndex="10"
-       Width="108"
-       Height="108"
-       Stretch="Uniform"
-       HorizontalAlignment="Right"
-       VerticalAlignment="Top"
-       Margin="0,-24,-20,0"
-       RenderTransformOrigin="0.5,0.5"
-       Visibility="{Binding EsBetaTester, Converter={StaticResource BoolToVis}}">
-                                                    <Image.RenderTransform>
-                                                        <RotateTransform Angle="15"/>
-                                                    </Image.RenderTransform>
-                                                </Image>
+                                            <!-- BOTÓN ELIMINAR ARRIBA A LA IZQUIERDA (APARECE EN HOVER) -->
+                                            <Button x:Name="BtnEliminarPerfil"
+                                                    Panel.ZIndex="15"
+                                                    Width="34" Height="34"
+                                                    HorizontalAlignment="Left"
+                                                    VerticalAlignment="Top"
+                                                    Margin="2,2,0,0"
+                                                    Cursor="Hand"
+                                                    ToolTip="Eliminar este perfil"
+                                                    Tag="{Binding}"
+                                                    Visibility="Collapsed"
+                                                    Click="BtnEliminarPerfil_Click">
+                                                <Button.Template>
+                                                    <ControlTemplate TargetType="Button">
+                                                        <Grid>
+                                                            <Ellipse x:Name="BgCruz"
+                                                                     Fill="#DC2626"
+                                                                     Stroke="{DynamicResource BgWindowBrush}"
+                                                                     StrokeThickness="2.5">
+                                                                <Ellipse.Effect>
+                                                                    <DropShadowEffect BlurRadius="6" ShadowDepth="1" Opacity="0.35"/>
+                                                                </Ellipse.Effect>
+                                                            </Ellipse>
+                                                            <TextBlock Text="&#xE711;"
+                                                                       FontFamily="Segoe MDL2 Assets"
+                                                                       FontSize="12"
+                                                                       FontWeight="Bold"
+                                                                       Foreground="White"
+                                                                       HorizontalAlignment="Center"
+                                                                       VerticalAlignment="Center"/>
+                                                        </Grid>
+                                                        <ControlTemplate.Triggers>
+                                                            <Trigger Property="IsMouseOver" Value="True">
+                                                                <Setter TargetName="BgCruz" Property="Fill" Value="#B91C1C"/>
+                                                            </Trigger>
+                                                        </ControlTemplate.Triggers>
+                                                    </ControlTemplate>
+                                                </Button.Template>
+                                            </Button>
 
-                                            </Grid>
+                                            <!-- Sello Beta Tester arriba a la derecha -->
+                                            <Image Source="pack://application:,,,/Assets/beta_tester.png"
+                                                   Panel.ZIndex="10"
+                                                   Width="108"
+                                                   Height="108"
+                                                   Stretch="Uniform"
+                                                   HorizontalAlignment="Right"
+                                                   VerticalAlignment="Top"
+                                                   Margin="0,-24,-20,0"
+                                                   RenderTransformOrigin="0.5,0.5"
+                                                   IsHitTestVisible="False"
+                                                   Visibility="{Binding EsBetaTester, Converter={StaticResource BoolToVis}}">
+                                                <Image.RenderTransform>
+                                                    <RotateTransform Angle="15"/>
+                                                </Image.RenderTransform>
+                                            </Image>
+                                        </Grid>
 
-                                            <TextBlock Text="{Binding Nombre}" Foreground="#94A3B8" HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="20" FontWeight="SemiBold"/>
-                                        </StackPanel>
+                                        <TextBlock Text="{Binding Nombre}"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                                   HorizontalAlignment="Center"
+                                                   Margin="0,15,0,0"
+                                                   FontSize="20"
+                                                   FontWeight="SemiBold"/>
+                                    </StackPanel>
+                                </Border>
 
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="BordeFondo" Property="Stroke" Value="#FFFFFF"/>
-                                                <Setter TargetName="BordeFondo" Property="Effect">
-                                                    <Setter.Value>
-                                                        <DropShadowEffect Color="White" BlurRadius="10" ShadowDepth="0" Opacity="0.6"/>
-                                                    </Setter.Value>
-                                                </Setter>
-                                            </Trigger>
-                                        </ControlTemplate.Triggers>
+                                <DataTemplate.Triggers>
+                                    <Trigger SourceName="CardPerfil" Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="BtnEliminarPerfil" Property="Visibility" Value="Visible"/>
+                                        <Setter TargetName="BordeFondo" Property="Stroke" Value="{DynamicResource TextPrimaryBrush}"/>
+                                        <Setter TargetName="BordeFondo" Property="Effect">
+                                            <Setter.Value>
+                                                <DropShadowEffect Color="#6366F1" BlurRadius="12" ShadowDepth="0" Opacity="0.65"/>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </Trigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
 
-                                    </ControlTemplate>
-                                </Button.Template>
-                            </Button>
-                        </DataTemplate>
-                    </ItemsControl.ItemTemplate>
-                </ItemsControl>
-
-                <Button Click="BtnAnadirPerfil_Click" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="15">
-                    <Button.Template>
-                        <ControlTemplate TargetType="Button">
-                            <StackPanel>
-                                <Grid Width="160" Height="160">
-                                    <Ellipse Stroke="#334155" StrokeThickness="3" StrokeDashArray="3 3" Width="155" Height="155"/>
-                                    <TextBlock Text="+" Foreground="#334155" FontSize="70" FontWeight="Light" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-8,0,0"/>
-                                </Grid>
-                                <TextBlock Text="Añadir" Foreground="#334155" HorizontalAlignment="Center" Margin="0,15,0,0" FontSize="20"/>
-                            </StackPanel>
-                        </ControlTemplate>
-                    </Button.Template>
-                </Button>
-            </StackPanel>
+                    <!-- BOTÓN AÑADIR PERFIL -->
+                    <Button Click="BtnAnadirPerfil_Click" Background="Transparent" BorderThickness="0" Cursor="Hand" Margin="14">
+                        <Button.Template>
+                            <ControlTemplate TargetType="Button">
+                                <StackPanel>
+                                    <Grid Width="160" Height="160">
+                                        <Ellipse x:Name="CirculoAnadir"
+                                                 Stroke="{DynamicResource BorderStrongBrush}"
+                                                 StrokeThickness="3"
+                                                 StrokeDashArray="3 3"
+                                                 Width="155" Height="155"/>
+                                        <TextBlock x:Name="SignoMas"
+                                                   Text="+"
+                                                   Foreground="{DynamicResource TextMutedBrush}"
+                                                   FontSize="70"
+                                                   FontWeight="Light"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   Margin="0,-8,0,0"/>
+                                    </Grid>
+                                    <TextBlock x:Name="TextoAnadir"
+                                               Text="Añadir"
+                                               Foreground="{DynamicResource TextMutedBrush}"
+                                               HorizontalAlignment="Center"
+                                               Margin="0,15,0,0"
+                                               FontSize="20"/>
+                                </StackPanel>
+                                <ControlTemplate.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter TargetName="CirculoAnadir" Property="Stroke" Value="{DynamicResource AccentPrimaryBrush}"/>
+                                        <Setter TargetName="SignoMas" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                        <Setter TargetName="TextoAnadir" Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                    </Trigger>
+                                </ControlTemplate.Triggers>
+                            </ControlTemplate>
+                        </Button.Template>
+                    </Button>
+                </StackPanel>
+            </Viewbox>
         </Grid>
 
         <ContentControl Name="ContenedorVistas" Visibility="Collapsed"/>

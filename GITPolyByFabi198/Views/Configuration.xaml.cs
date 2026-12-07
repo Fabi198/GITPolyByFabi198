@@ -72,6 +72,11 @@ namespace GITPolyByFabi198.Views
             _viewModel.SpreadSheetId = string.Empty;
         }
 
+        private void FiltroTexto_TextChanged(object sender, TextChangedEventArgs e)
+        {
+            _viewModel?.ActualizarSimulador();
+        }
+
         private void ConfigurationViewModel_OnGuardadoExitoso()
         {
             // Buscamos la ventana principal que tiene el "GridPrincipal"

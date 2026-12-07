@@ -1,0 +1,28 @@
+﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- FONDOS -->
+    <SolidColorBrush x:Key="BgWindowBrush" Color="#F1F5F9"/>
+    <SolidColorBrush x:Key="BgCardBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BgSubCardBrush" Color="#F8FAFC"/>
+    <SolidColorBrush x:Key="BgTabContainerBrush" Color="#E2E8F0"/>
+    <SolidColorBrush x:Key="BgTabInactiveBrush" Color="#CBD5E1"/>
+    <SolidColorBrush x:Key="BgInputBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="BgInputReadOnlyBrush" Color="#EAEAEA"/>
+    <SolidColorBrush x:Key="BgHoverBrush" Color="#E2E8F0"/>
+    <SolidColorBrush x:Key="BgSelectedRowBrush" Color="#1E293B"/>
+
+    <!-- BORDES -->
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#CBD5E1"/>
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#94A3B8"/>
+
+    <!-- TEXTOS -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#0F172A"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#334155"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#64748B"/>
+    <SolidColorBrush x:Key="TextSelectedRowBrush" Color="#FFFFFF"/>
+
+    <!-- ACENTOS -->
+    <SolidColorBrush x:Key="AccentPrimaryBrush" Color="#6366F1"/>
+    <SolidColorBrush x:Key="AccentPrimaryHoverBrush" Color="#4F46E5"/>
+</ResourceDictionary>

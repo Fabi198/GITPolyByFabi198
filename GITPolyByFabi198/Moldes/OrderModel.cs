@@ -4,6 +4,7 @@ using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 
 namespace GITPolyByFabi198.Moldes
@@ -15,6 +16,8 @@ namespace GITPolyByFabi198.Moldes
         private string _descripcion = "Cargando artículo...";
         private string _tienda = "";
         private string _zona = "";
+        private bool _tieneSeparadorAbiertas = false;
+        private bool _tieneSeparadorCategorias = false;
 
         public string Id
         {
@@ -31,7 +34,13 @@ namespace GITPolyByFabi198.Moldes
         public string Descripcion
         {
             get => _descripcion;
-            set { _descripcion = value; OnPropertyChanged(); OnPropertyChanged(nameof(TextoCompleto)); }
+            set
+            {
+                _descripcion = value;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(TextoCompleto));
+                OnPropertyChanged(nameof(ColorEstadoFechaHex));
+            }
         }
 
         public string Tienda
@@ -52,6 +61,18 @@ namespace GITPolyByFabi198.Moldes
                 OnPropertyChanged(nameof(ColorTextoZonaHex));
                 OnPropertyChanged(nameof(TieneZona));
             }
+        }
+
+        public bool TieneSeparadorAbiertas
+        {
+            get => _tieneSeparadorAbiertas;
+            set { if (_tieneSeparadorAbiertas != value) { _tieneSeparadorAbiertas = value; OnPropertyChanged(); } }
+        }
+
+        public bool TieneSeparadorCategorias
+        {
+            get => _tieneSeparadorCategorias;
+            set { if (_tieneSeparadorCategorias != value) { _tieneSeparadorCategorias = value; OnPropertyChanged(); } }
         }
 
         public bool TieneZona => !string.IsNullOrWhiteSpace(Zona);
@@ -93,6 +114,48 @@ namespace GITPolyByFabi198.Moldes
                 if (!string.IsNullOrWhiteSpace(Zona) && Zona.Trim().ToUpper().Contains("4"))
                     return "#FFFFFF"; // Letra blanca sobre el azul oscuro de Zona 4
                 return "#111827";     // Letra negra/oscura para el resto
+            }
+        }
+
+        public string ColorEstadoFechaHex
+        {
+            get
+            {
+                if (string.IsNullOrWhiteSpace(Descripcion))
+                    return "Transparent";
+
+                var match = Regex.Match(Descripcion, @"\[(\d{2})/(\d{2})\]");
+                if (!match.Success)
+                    return "Transparent"; // Sin fecha (ej: "Sin Etiqueta" o "Cargando...")
+
+                if (int.TryParse(match.Groups[1].Value, out int dia) &&
+                    int.TryParse(match.Groups[2].Value, out int mes))
+                {
+                    DateTime hoy = DateTime.Today;
+                    int anio = hoy.Year;
+
+                    // Ajuste por cambio de año (ej: hoy es diciembre y la etiqueta es de enero, o viceversa)
+                    if (hoy.Month == 12 && mes == 1) anio++;
+                    else if (hoy.Month == 1 && mes == 12) anio--;
+
+                    try
+                    {
+                        DateTime fechaEtiqueta = new DateTime(anio, mes, dia);
+
+                        if (fechaEtiqueta == hoy)
+                            return "#FDBA74"; // Naranja suave (hoy)
+                        else if (fechaEtiqueta > hoy)
+                            return "#22C55E"; // Verde (fecha posterior)
+                        else
+                            return "#EF4444"; // Rojo (fecha anterior)
+                    }
+                    catch
+                    {
+                        return "Transparent";
+                    }
+                }
+
+                return "Transparent";
             }
         }
 

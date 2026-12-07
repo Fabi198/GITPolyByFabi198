@@ -5,12 +5,9 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
-using System.Globalization;
 using System.IO;
 using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -29,8 +26,6 @@ namespace GITPolyByFabi198.ViewModels
         // Carpeta local para persistencia diaria de órdenes cerradas
         private readonly string _carpetaHistorial = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HistorialDiario");
 
-        private string _idOrdenMain;
-        private string _urlOrdenOriginal;
         private bool _isScanningTask1Active = false;
         private bool _procesandoBusquedaExterna = false;
 
@@ -38,19 +33,9 @@ namespace GITPolyByFabi198.ViewModels
         private Dictionary<string, OrdenModel> _ordenesAbiertasPorId = new();
         public ObservableCollection<OrdenModel> OrdenesCerradas { get; set; } = new ObservableCollection<OrdenModel>();
         private Dictionary<string, OrdenModel> _ordenesCerradasPorId = new();
-        public ObservableCollection<OrdenModel> CatMonitores { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatImpresoras { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatSolidos { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMemorias { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMousesTeclados { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatRigidos { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatSdsExternos { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatPcs { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMiscelaneous { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatGabinetes { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMicros { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatMothersPlacas { get; set; } = new ObservableCollection<OrdenModel>();
-        public ObservableCollection<OrdenModel> CatFuentes { get; set; } = new ObservableCollection<OrdenModel>();
+
+        // Colección dinámica de categorías (se arma a partir de categorias_config.json + Miscelaneous)
+        public ObservableCollection<CategoriaGrupo> CategoriasAgrupadas { get; set; } = new ObservableCollection<CategoriaGrupo>();
 
         public bool ProcesandoBusquedaExterna
         {
@@ -138,6 +123,24 @@ namespace GITPolyByFabi198.ViewModels
             }
         }
 
+        private void ActualizarSeparadoresPorId(IList<OrdenModel> lista, bool esParaCategorias)
+        {
+            if (lista == null) return;
+
+            for (int i = 0; i < lista.Count; i++)
+            {
+                bool mostrarLinea = i > 0 && !string.Equals(
+                    lista[i].Id?.Trim(),
+                    lista[i - 1].Id?.Trim(),
+                    StringComparison.OrdinalIgnoreCase);
+
+                if (esParaCategorias)
+                    lista[i].TieneSeparadorCategorias = mostrarLinea;
+                else
+                    lista[i].TieneSeparadorAbiertas = mostrarLinea;
+            }
+        }
+
         private string ObtenerRutaArchivoHoy()
         {
             string fechaHoy = DateTime.Today.ToString("yyyy-MM-dd");
@@ -183,6 +186,8 @@ namespace GITPolyByFabi198.ViewModels
                     {
                         foreach (var orden in listaGuardada)
                         {
+                            orden.TieneSeparadorAbiertas = false;
+                            orden.TieneSeparadorCategorias = false;
                             if (!string.IsNullOrEmpty(orden.Id) && !_ordenesCerradasPorId.ContainsKey(orden.Id))
                             {
                                 OrdenesCerradas.Add(orden);
@@ -272,6 +277,7 @@ namespace GITPolyByFabi198.ViewModels
                         }
                     }
 
+                    ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
                     _ = Tarea2_EnriquecerDatosEnFlujoAsync();
                 }
                 catch (Exception ex)
@@ -301,10 +307,11 @@ namespace GITPolyByFabi198.ViewModels
 
                     OrdenesAbiertas.Remove(ordenProcesada);
                     _ordenesAbiertasPorId.Remove(idOrden);
+                    ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
                 }
 
-                // 2. Limpiamos las listas de categorías por ID
-                bool seBorroDeCategorias = RemoverOrdenDeTodasLasCategorias(idOrden);
+                // 2. Limpiamos las listas de categorías dinámicas por ID
+                RemoverOrdenDeTodasLasCategorias(idOrden);
 
                 // Si ya estaba en cerradas hoy, actualizamos sus datos si venían más completos y guardamos
                 if (_ordenesCerradasPorId.TryGetValue(idOrden, out var yaCerrada))
@@ -314,6 +321,8 @@ namespace GITPolyByFabi198.ViewModels
                         yaCerrada.Descripcion = ordenProcesada.Descripcion;
                         yaCerrada.Etiqueta = ordenProcesada.Etiqueta;
                         yaCerrada.Tienda = ordenProcesada.Tienda;
+                        yaCerrada.TieneSeparadorAbiertas = false;
+                        yaCerrada.TieneSeparadorCategorias = false;
                         GuardarHistorialDiario();
                     }
                     return true;
@@ -322,6 +331,8 @@ namespace GITPolyByFabi198.ViewModels
                 // 3. Manejo del flujo según si encontramos la orden o entramos en contingencia
                 if (ordenProcesada != null)
                 {
+                    ordenProcesada.TieneSeparadorAbiertas = false;
+                    ordenProcesada.TieneSeparadorCategorias = false;
                     OrdenesCerradas.Add(ordenProcesada);
                     _ordenesCerradasPorId[ordenProcesada.Id] = ordenProcesada;
                     GuardarHistorialDiario();
@@ -335,7 +346,9 @@ namespace GITPolyByFabi198.ViewModels
                     {
                         Id = idOrden,
                         Descripcion = "Orden Cerrada (Contingencia)",
-                        Zona = "Contingencia"
+                        Zona = "Contingencia",
+                        TieneSeparadorAbiertas = false,
+                        TieneSeparadorCategorias = false
                     };
                     OrdenesCerradas.Add(newOrder);
                     _ordenesCerradasPorId[newOrder.Id] = newOrder;
@@ -354,23 +367,18 @@ namespace GITPolyByFabi198.ViewModels
         {
             if (string.IsNullOrEmpty(idOrden)) return false;
 
-            var listasCategorias = new List<ObservableCollection<OrdenModel>> {
-                CatMonitores, CatImpresoras, CatSolidos, CatMemorias,
-                CatMousesTeclados, CatRigidos, CatSdsExternos, CatPcs,
-                CatGabinetes, CatMicros,CatMothersPlacas,CatFuentes, CatMiscelaneous
-            };
-
             bool encontradaYEliminada = false;
 
-            foreach (var lista in listasCategorias)
+            foreach (var grupo in CategoriasAgrupadas)
             {
-                if (lista == null) continue;
+                if (grupo?.Ordenes == null) continue;
 
-                var item = lista.FirstOrDefault(o => o.Id?.Trim().Equals(idOrden.Trim(), StringComparison.OrdinalIgnoreCase) == true);
+                var item = grupo.Ordenes.FirstOrDefault(o => o.Id?.Trim().Equals(idOrden.Trim(), StringComparison.OrdinalIgnoreCase) == true);
 
                 if (item != null)
                 {
-                    lista.Remove(item);
+                    grupo.Ordenes.Remove(item);
+                    ActualizarSeparadoresPorId(grupo.Ordenes, esParaCategorias: true);
                     encontradaYEliminada = true;
                     break;
                 }
@@ -384,173 +392,73 @@ namespace GITPolyByFabi198.ViewModels
             return await _ordersService.ProcesarBusquedaDeOrdenAsync(idOrden, _webViewInicializado);
         }
 
-        private static string NormalizarTexto(string texto)
-        {
-            if (string.IsNullOrWhiteSpace(texto)) return "";
-            var normalized = texto.Normalize(NormalizationForm.FormD);
-            var sb = new StringBuilder(normalized.Length);
-            foreach (char c in normalized)
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                    sb.Append(char.ToLowerInvariant(c));
-            }
-            return sb.ToString().Normalize(NormalizationForm.FormC);
-        }
-
-        private static bool ContienePalabra(string textoNormalizado, string patronRegex)
-        {
-            return Regex.IsMatch(textoNormalizado, patronRegex, RegexOptions.IgnoreCase);
-        }
-
         public async Task ClasificarYOrdenarTodoElBloqueAsync(List<OrdenModel> listaDeOrdenes)
         {
             await Task.Run(() =>
             {
-                var tempMonitores = new List<OrdenModel>();
-                var tempImpresoras = new List<OrdenModel>();
-                var tempSolidos = new List<OrdenModel>();
-                var tempMemorias = new List<OrdenModel>();
-                var tempMousesTeclados = new List<OrdenModel>();
-                var tempRigidos = new List<OrdenModel>();
-                var tempSdsExternos = new List<OrdenModel>();
-                var tempPcs = new List<OrdenModel>();
+                var configService = new ConfigurationService();
+                var reglas = configService.CargarReglasCategorias()
+                    .OrderBy(r => r.Prioridad)
+                    .ToList();
+
+                // Diccionario por Clave de regla + bucket para Miscelaneous
+                var buckets = reglas.ToDictionary(r => r.Clave, _ => new List<OrdenModel>());
                 var tempMiscelaneous = new List<OrdenModel>();
-                var tempGabinetes = new List<OrdenModel>();
-                var tempMicros = new List<OrdenModel>();
-                var tempMothersPlacas = new List<OrdenModel>();
-                var tempFuentes = new List<OrdenModel>();
 
                 foreach (var orden in listaDeOrdenes)
                 {
-                    if (string.IsNullOrWhiteSpace(orden.Descripcion))
-                    {
-                        tempMiscelaneous.Add(orden);
-                        continue;
-                    }
+                    string clave = configService.ClasificarDescripcion(orden.Descripcion, reglas);
 
-                    // Quitamos la etiqueta de fecha [dd/MM] al final para que no interfiera
-                    string descLimpia = Regex.Replace(orden.Descripcion, @"\s*\[\d{2}/\d{2}\]\s*$", "").Trim();
-                    string desc = NormalizarTexto(descLimpia);
-
-                    // 1. PCs (manteniendo el criterio original con límites de palabra)
-                    if (desc == "pc" || ContienePalabra(desc, @"\bpc\b"))
-                    {
-                        tempPcs.Add(orden);
-                    }
-                    // 2. SDs, PENDRIVES Y DISCOS EXTERNOS (antes que SSD/Rígidos para que "Disco Externo SSD" vaya acá)
-                    else if (ContienePalabra(desc, @"\b(micro\s*sd|sd|sdhc|sdxc|tarjeta\s*sd|pendrive|pen\s*drive|flash\s*drive|externo|externa|portatil)\b")
-                             && !desc.Contains("monitor"))
-                    {
-                        tempSdsExternos.Add(orden);
-                    }
-                    // 3. SÓLIDOS (SSD / NVMe / M.2)
-                    else if (ContienePalabra(desc, @"\b(ssd|solido|solidos|nvme|m\.2)\b") && !desc.Contains("carry") && !desc.Contains("adaptador"))
-                    {
-                        tempSolidos.Add(orden);
-                    }
-                    // 4. RÍGIDOS (HDD)
-                    else if (ContienePalabra(desc, @"\b(hdd|rigido|rigidos|disco duro)\b"))
-                    {
-                        tempRigidos.Add(orden);
-                    }
-                    // 5. MEMORIAS RAM (DDR3/4/5, SODIMM, RAM)
-                    else if (ContienePalabra(desc, @"\b(ddr3|ddr4|ddr5|sodimm|so-dimm|memoria ram)\b")
-                             || (desc.Contains("memoria") && ContienePalabra(desc, @"\b(4gb|8gb|16gb|32gb|64gb|mhz)\b")))
-                    {
-                        tempMemorias.Add(orden);
-                    }
-                    // 6. TVs Y MONITORES
-                    else if (ContienePalabra(desc, @"\b(monitor|monitores|tv|televisor|televisores|smart tv)\b")
-                             && !desc.Contains("soporte") && !desc.Contains("brazo") && !desc.Contains("cable"))
-                    {
-                        tempMonitores.Add(orden);
-                    }
-                    // 7. IMPRESORAS Y MULTIFUNCIÓN
-                    else if (ContienePalabra(desc, @"\b(impresora|impresoras|multifuncion|escaner|scanner|ploter|plotter)\b")
-                             && !desc.Contains("toner") && !desc.Contains("cartucho") && !desc.Contains("tinta") && !desc.Contains("cable"))
-                    {
-                        tempImpresoras.Add(orden);
-                    }
-                    // 8. GABINETES (antes de Fuentes para que "Gabinete con fuente" caiga en Gabinetes)
-                    else if (ContienePalabra(desc, @"\b(gabinete|gabinetes)\b") && !desc.Contains("cooler"))
-                    {
-                        tempGabinetes.Add(orden);
-                    }
-                    // 9. FUENTES DE ALIMENTACIÓN (evitando fuentes de impresora/notebook si querés, o incluyendo fuente ATX/certificada)
-                    else if (ContienePalabra(desc, @"\b(fuente|fuentes|psu)\b")
-                             && !ContienePalabra(desc, @"\b(impresora|notebook|cargador|tira led)\b"))
-                    {
-                        tempFuentes.Add(orden);
-                    }
-                    // 10. MOTHERS Y PLACAS DE VIDEO (antes de Micros para que "Motherboard AMD B550" no caiga en Micros)
-                    else if (ContienePalabra(desc, @"\b(mother|mothers|motherboard|placa madre|placa de video|placas de video|gpu|rtx|gtx|radeon|geforce|rx\s*\d{3,4})\b"))
-                    {
-                        tempMothersPlacas.Add(orden);
-                    }
-                    // 11. MICROS / PROCESADORES (evitando que Mothers o Coolers con "AMD/Intel" en el título caigan acá)
-                    else if ((ContienePalabra(desc, @"\b(microprocesador|procesador|ryzen|core i3|core i5|core i7|core i9|celeron|pentium|athlon)\b")
-                              || ContienePalabra(desc, @"\b(micro|amd|intel)\b"))
-                             && !ContienePalabra(desc, @"\b(mother|motherboard|placa madre|cooler|disipador|watercooling|placa de video|gpu)\b"))
-                    {
-                        tempMicros.Add(orden);
-                    }
-                    // 12. MOUSE, TECLADOS Y PERIFÉRICOS DE ESCRITORIO
-                    else if (ContienePalabra(desc, @"\b(mouse|mouses|teclado|teclados|auricular|auriculares|headset|webcam|camara web|camara|joystick|gamepad|pad mouse|mousepad)\b"))
-                    {
-                        tempMousesTeclados.Add(orden);
-                    }
-                    // 13. MISCELANEOUS
+                    if (buckets.TryGetValue(clave, out var listaDestino))
+                        listaDestino.Add(orden);
                     else
-                    {
                         tempMiscelaneous.Add(orden);
-                    }
                 }
 
-                var ordMonitores = tempMonitores.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordImpresoras = tempImpresoras.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordSolidos = tempSolidos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMemorias = tempMemorias.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMousesTeclados = tempMousesTeclados.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordRigidos = tempRigidos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordSdsExternos = tempSdsExternos.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordPcs = tempPcs.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMiscelaneous = tempMiscelaneous.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordGabinetes = tempGabinetes.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMicros = tempMicros.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordMothersPlacas = tempMothersPlacas.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
-                var ordFuentes = tempFuentes.OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase).ThenBy(o => o.Id).ToList();
+                // Construimos los grupos respetando exactamente el orden y nombres configurados por el usuario
+                var gruposNuevos = new List<CategoriaGrupo>();
 
-                ActualizarColeccion(CatMonitores, ordMonitores);
-                ActualizarColeccion(CatImpresoras, ordImpresoras);
-                ActualizarColeccion(CatSolidos, ordSolidos);
-                ActualizarColeccion(CatMemorias, ordMemorias);
-                ActualizarColeccion(CatMousesTeclados, ordMousesTeclados);
-                ActualizarColeccion(CatRigidos, ordRigidos);
-                ActualizarColeccion(CatSdsExternos, ordSdsExternos);
-                ActualizarColeccion(CatPcs, ordPcs);
-                ActualizarColeccion(CatMiscelaneous, ordMiscelaneous);
-                ActualizarColeccion(CatGabinetes, ordGabinetes);
-                ActualizarColeccion(CatMicros, ordMicros);
-                ActualizarColeccion(CatMothersPlacas, ordMothersPlacas);
-                ActualizarColeccion(CatFuentes, ordFuentes);
+                foreach (var regla in reglas)
+                {
+                    var ordenadas = buckets[regla.Clave]
+                        .OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase)
+                        .ThenBy(o => o.Id)
+                        .ToList();
+
+                    ActualizarSeparadoresPorId(ordenadas, esParaCategorias: true);
+
+                    gruposNuevos.Add(new CategoriaGrupo
+                    {
+                        Clave = regla.Clave,
+                        NombreMostrar = regla.NombreMostrar,
+                        Ordenes = new ObservableCollection<OrdenModel>(ordenadas)
+                    });
+                }
+
+                // Miscelaneous siempre queda al final para todo lo que no coincidió con ninguna regla
+                var miscOrdenadas = tempMiscelaneous
+                    .OrderBy(o => o.Descripcion, StringComparer.OrdinalIgnoreCase)
+                    .ThenBy(o => o.Id)
+                    .ToList();
+
+                ActualizarSeparadoresPorId(miscOrdenadas, esParaCategorias: true);
+
+                gruposNuevos.Add(new CategoriaGrupo
+                {
+                    Clave = "Miscelaneous",
+                    NombreMostrar = "Miscelaneous",
+                    Ordenes = new ObservableCollection<OrdenModel>(miscOrdenadas)
+                });
 
                 Application.Current.Dispatcher.Invoke(() =>
                 {
+                    CategoriasAgrupadas.Clear();
+                    foreach (var g in gruposNuevos)
+                    {
+                        CategoriasAgrupadas.Add(g);
+                    }
                     CategoriasListas = true;
                 });
-            });
-        }
-
-        private void ActualizarColeccion(ObservableCollection<OrdenModel> destino, List<OrdenModel> origen)
-        {
-            Application.Current.Dispatcher.Invoke(() =>
-            {
-                destino.Clear();
-
-                foreach (var item in origen)
-                {
-                    destino.Add(item);
-                }
             });
         }
 
@@ -561,19 +469,7 @@ namespace GITPolyByFabi198.ViewModels
 
             OrdenesAbiertas.Clear();
             _ordenesAbiertasPorId.Clear();
-            CatMonitores.Clear();
-            CatImpresoras.Clear();
-            CatSolidos.Clear();
-            CatMemorias.Clear();
-            CatMousesTeclados.Clear();
-            CatRigidos.Clear();
-            CatSdsExternos.Clear();
-            CatPcs.Clear();
-            CatMiscelaneous.Clear();
-            CatGabinetes.Clear();
-            CatMicros.Clear();
-            CatMothersPlacas.Clear();
-            CatFuentes.Clear();
+            CategoriasAgrupadas.Clear();
         }
 
         public async void BuscarOrdenesPorTienda()
@@ -605,6 +501,7 @@ namespace GITPolyByFabi198.ViewModels
                             _ordenesAbiertasPorId[orden.id] = newOrder;
                             ColaIdsParaEnriquecer.Enqueue(orden.id);
                         }
+                        ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
                         MostrarProgressBar = false;
                         _ = Tarea2_EnriquecerDatosEnFlujoAsync();
 
@@ -669,6 +566,8 @@ namespace GITPolyByFabi198.ViewModels
                             ColaIdsParaEnriquecer.Enqueue(ord.Id);
                         }
                     }
+
+                    ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
                 }
 
                 await Task.Delay(50);

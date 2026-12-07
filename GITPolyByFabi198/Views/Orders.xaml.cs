@@ -2,6 +2,7 @@
 using GITPolyByFabi198.Services;
 using GITPolyByFabi198.ViewModels;
 using System;
+using System.Collections.Generic;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
@@ -38,17 +39,37 @@ namespace GITPolyByFabi198.Views
 
         private ListBox[] ObtenerListasCategorias()
         {
-            return new[]
+            var listas = new List<ListBox>();
+            if (ItemsCategorias == null) return listas.ToArray();
+
+            for (int i = 0; i < ItemsCategorias.Items.Count; i++)
             {
-                LstMonitores, LstImpresoras, LstGabinetes, LstSolidos,
-                LstMemorias, LstMousesTeclados, LstMicros, LstRigidos,
-                LstSdsExternos, LstPcs, LstMothersPlacas, LstFuentes,
-                LstMiscelaneous
-            };
+                var contenedor = ItemsCategorias.ItemContainerGenerator.ContainerFromIndex(i);
+                if (contenedor != null)
+                {
+                    var lb = EncontrarChildVisual<ListBox>(contenedor);
+                    if (lb != null)
+                        listas.Add(lb);
+                }
+            }
+
+            return listas.ToArray();
+        }
+
+        private void OnTemaCambiado(bool esOscuro)
+        {
+            LstAbiertas?.Items.Refresh();
+            LstCerradas?.Items.Refresh();
+
+            foreach (var lb in ObtenerListasCategorias())
+            {
+                lb?.Items.Refresh();
+            }
         }
 
         private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
         {
+            ThemeService.Instance.TemaCambiado -= OnTemaCambiado;
             _viewModel.DetenerMonitoreoFlex();
         }
 
@@ -88,6 +109,7 @@ namespace GITPolyByFabi198.Views
 
         private async void Orders_Loaded(object sender, RoutedEventArgs e)
         {
+            ThemeService.Instance.TemaCambiado += OnTemaCambiado;
             _viewModel.IniciarMonitoreoFlex();
 
             try

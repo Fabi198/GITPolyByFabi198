@@ -8,14 +8,13 @@ namespace GITPolyByFabi198.Moldes
 {
     public class ConfigurationModel
     {
-
         public string SpreadSheetId { get; set; } = string.Empty;
         public string UrlPlanilla { get; set; } = string.Empty;
         public string ImpresoraEtiquetas { get; set; } = string.Empty;
+        public bool EsModoOscuro { get; set; } = false;
 
         public string ExtraerIdDeUrl(string url)
         {
-            
             try
             {
                 int inicio = url.IndexOf("/d/") + 3;

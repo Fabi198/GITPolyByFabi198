@@ -74,8 +74,8 @@ namespace GITPolyByFabi198.Services
                 };
 
                 var batchResponse = await batchRequest.ExecuteAsync();
-                var filasBloque1 = batchResponse.ValueRanges[0].Values; // Columna C
-                var filasBloque2 = batchResponse.ValueRanges[1].Values; // Columna N (Automáticos)
+                var filasBloque1 = batchResponse.ValueRanges[0].Values; // Columna C (Automáticos)
+                var filasBloque2 = batchResponse.ValueRanges[1].Values; // Columna N (Manual)
 
                 string celdaDestino = null;
 
@@ -209,15 +209,15 @@ namespace GITPolyByFabi198.Services
                 var batchRequest = this.Service.Spreadsheets.Values.BatchGet(_spreadSheetId);
                 batchRequest.Ranges = new List<string>
                 {
-                    $"'{nombrePestana}'!C2:J", // Bloque izquierdo: C=Pedido(0), D=QR(1), G=Tienda(4), H=Zona(5), J=Problema(7)
-                    $"'{nombrePestana}'!N2:U"  // Bloque derecho:   N=Pedido(0), O=QR(1), R=Zona(4), S=Tienda(5), U=Problema(7)
+                    $"'{nombrePestana}'!C2:J", // Bloque izquierdo (Automáticos): C=Pedido(0), D=QR(1), G=Tienda(4), H=Zona(5), J=Problema(7)
+                    $"'{nombrePestana}'!N2:U"  // Bloque derecho (Manual):        N=Pedido(0), O=QR(1), R=Zona(4), S=Tienda(5), U=Problema(7)
                 };
 
                 var batchResponse = await batchRequest.ExecuteAsync();
                 var valoresIzquierda = batchResponse.ValueRanges[0].Values;
                 var valoresDerecha = batchResponse.ValueRanges[1].Values;
 
-                // 1. Procesar bloque izquierdo (C2:J)
+                // 1. Procesar bloque izquierdo (C2:J - Automáticos: conservan Surf/Problema, pero omiten color de MallWeb)
                 if (valoresIzquierda != null && valoresIzquierda.Count > 0)
                 {
                     foreach (var fila in valoresIzquierda)
@@ -234,7 +234,13 @@ namespace GITPolyByFabi198.Services
 
                                 if (fila.Count > 4 && fila[4] != null)
                                 {
-                                    tienda = fila[4].ToString().Trim();
+                                    string tiendaRaw = fila[4].ToString().Trim();
+
+                                    // En la sección automática ignoramos MallWeb para que no pinte su color, pero dejamos Surf (y otras)
+                                    if (!tiendaRaw.Equals("MallWeb", StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        tienda = tiendaRaw;
+                                    }
                                 }
 
                                 // Zona en bloque izquierdo es columna H (índice 5 respecto a C)
@@ -263,7 +269,7 @@ namespace GITPolyByFabi198.Services
                     }
                 }
 
-                // 2. Procesar bloque derecho (N2:U)
+                // 2. Procesar bloque derecho (N2:U - Manual: conservan todos los colores, incluido MallWeb)
                 if (valoresDerecha != null && valoresDerecha.Count > 0)
                 {
                     foreach (var fila in valoresDerecha)

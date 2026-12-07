@@ -3,81 +3,592 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006" 
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008" 
-             xmlns:local="clr-namespace:GITPolyByFabi198.Views" 
-             xmlns:viewmodels="clr-namespace:GITPolyByFabi198.ViewModels"
+             xmlns:local="clr-namespace:GITPolyByFabi198.Views"
+             xmlns:services="clr-namespace:GITPolyByFabi198.Services"
              mc:Ignorable="d" 
-             Background="#FAF8F5"
-             d:DesignHeight="450" d:DesignWidth="800">
+             Background="{DynamicResource BgWindowBrush}"
+             d:DesignHeight="640" d:DesignWidth="960">
 
-    
-    <Grid Margin="30">
+    <UserControl.Resources>
+        <Style x:Key="ModernThemedTextBox" TargetType="TextBox">
+            <Setter Property="Background" Value="{DynamicResource BgInputBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="CaretBrush" Value="{DynamicResource AccentPrimaryBrush}"/>
+            <Setter Property="SelectionBrush" Value="{DynamicResource AccentPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1.2"/>
+            <Setter Property="Padding" Value="10,7"/>
+            <Setter Property="FontSize" Value="12.5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TextBox">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="8">
+                            <ScrollViewer x:Name="PART_ContentHost" Margin="0"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsFocused" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsReadOnly" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgInputReadOnlyBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SecondaryThemedButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource BgCardBrush}"/>
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource BorderSubtleBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgHoverBrush}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource BorderStrongBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource BgWindowBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="DangerThemedButton" TargetType="Button">
+            <Setter Property="Background" Value="#FEE2E2"/>
+            <Setter Property="Foreground" Value="#B91C1C"/>
+            <Setter Property="BorderBrush" Value="#FCA5A5"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="11.5"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#DC2626"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="#DC2626"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryIndigoButton" TargetType="Button">
+            <Setter Property="Background" Value="{DynamicResource AccentPrimaryBrush}"/>
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="8"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentPrimaryHoverBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#4338CA"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="ApplyEmeraldButton" TargetType="Button">
+            <Setter Property="Background" Value="#10B981"/>
+            <Setter Property="Foreground" Value="#06281E"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="Bold"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd"
+                                Background="{TemplateBinding Background}"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#34D399"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#059669"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="SegmentedTabItem" TargetType="TabItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="TabItem">
+                        <Border x:Name="Pill"
+                                Background="Transparent"
+                                CornerRadius="8"
+                                Padding="18,9"
+                                Margin="3">
+                            <ContentPresenter ContentSource="Header" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Pill" Property="Background" Value="{DynamicResource AccentPrimaryBrush}"/>
+                                <Setter Property="Foreground" Value="#FFFFFF"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="CategoryListBoxItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+            <Setter Property="Margin" Value="2,2"/>
+            <Setter Property="Padding" Value="8,7"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <Border x:Name="RowBd"
+                                Background="Transparent"
+                                BorderBrush="Transparent"
+                                BorderThickness="1"
+                                CornerRadius="7"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource BgHoverBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="RowBd" Property="Background" Value="{DynamicResource BgSubCardBrush}"/>
+                                <Setter TargetName="RowBd" Property="BorderBrush" Value="{DynamicResource AccentPrimaryBrush}"/>
+                                <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="28,22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Button Click="BtnVolver_Click" 
-                HorizontalAlignment="Left" 
-                VerticalAlignment="Top" 
-                Background="Transparent" 
-                BorderThickness="0" 
-                Cursor="Hand"
-                ToolTip="Volver al Menú Principal">
-            <Button.Template>
-                <ControlTemplate TargetType="Button">
-                    <Grid x:Name="ContenedorVolver" Width="40" Height="40">
-                        <Ellipse x:Name="FondoVolver" Fill="#EAEAEA" Opacity="0.6"/>
-                        <TextBlock Text="&#xE72B;" 
-                                   FontFamily="Segoe MDL2 Assets" 
-                                   FontSize="16" 
-                                   Foreground="#4A6572" 
-                                   HorizontalAlignment="Center" 
-                                   VerticalAlignment="Center"/>
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="FondoVolver" Property="Fill" Value="#4A6572"/>
-                            <Setter TargetName="FondoVolver" Property="Opacity" Value="0.1"/>
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Button.Template>
-        </Button>
-        <StackPanel MaxWidth="600" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,5,0,0">
 
-            <TextBlock Text="Configuración del Sistema" FontSize="20" FontWeight="Bold" Foreground="#4A6572" Margin="0,0,0,5" HorizontalAlignment="Center"/>
-            <TextBlock Text="Modifique los parámetros globales de sincronización de datos de Flex." FontSize="12" Foreground="Gray" Margin="0,0,0,25"/>
-
-            <TextBlock Text="Enlace completo de Google Sheets (Flex):" FontWeight="SemiBold" Margin="0,0,0,5" Foreground="Black"/>
-            <TextBox Text="{Binding UrlPlanilla, UpdateSourceTrigger=PropertyChanged}" 
-                     Height="32" VerticalContentAlignment="Center" Padding="5" Margin="0,0,0,15"
-                     FontSize="12" Background="White" BorderBrush="#4A6572" BorderThickness="1"/>
-
-            <TextBlock Text="ID de Planilla detectado actual (Solo lectura):" FontWeight="SemiBold" Margin="0,0,0,5" Foreground="Black"/>
-            <TextBox Text="{Binding SpreadSheetId, Mode=OneWay}" 
-                     Height="32" VerticalContentAlignment="Center" Padding="5" Margin="0,0,0,30"
-                     FontSize="12" Background="#EAEAEA" IsReadOnly="True" BorderThickness="0" Foreground="DimGray"/>
-            <TextBlock Text="Impresora de Etiquetas Predeterminada:" FontWeight="SemiBold" Margin="0,0,0,5" Foreground="Black"/>
-            <ComboBox ItemsSource="{Binding ListaImpresoras}" 
-          SelectedItem="{Binding ImpresoraSeleccionada}"
-          Height="32" Padding="8,4" Margin="0,0,0,30" FontSize="12"
-          Background="White" BorderBrush="#4A6572" BorderThickness="1"/>
-
-
-
-            <Button
-                    Content="Guardar Configuración"
-                    Click="BtnGuardar_Click"
-                    Width="180" Height="38" HorizontalAlignment="Center"
-                    Background="#4A6572" Foreground="#FAF8F5" FontWeight="Bold" 
-                    BorderThickness="0" Cursor="Hand">
-                <Button.Resources>
-                    <Style TargetType="Border">
-                        <Setter Property="CornerRadius" Value="4"/>
-                    </Style>
-                </Button.Resources>
+        <!-- CABECERA -->
+        <Grid Grid.Row="0" Margin="0,0,0,18">
+            <Button Click="BtnVolver_Click" 
+                    HorizontalAlignment="Left" 
+                    VerticalAlignment="Center" 
+                    Background="Transparent" 
+                    BorderThickness="0" 
+                    Cursor="Hand"
+                    ToolTip="Volver al Menú Principal">
+                <Button.Template>
+                    <ControlTemplate TargetType="Button">
+                        <Grid Width="42" Height="42">
+                            <Ellipse x:Name="FondoVolver"
+                                     Fill="{DynamicResource BgCardBrush}"
+                                     Stroke="{DynamicResource BorderSubtleBrush}"
+                                     StrokeThickness="1"/>
+                            <TextBlock x:Name="Flecha" Text="&#xE72B;" 
+                                       FontFamily="Segoe MDL2 Assets" 
+                                       FontSize="15" 
+                                       Foreground="{DynamicResource TextMutedBrush}" 
+                                       HorizontalAlignment="Center" 
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="FondoVolver" Property="Fill" Value="{DynamicResource BgHoverBrush}"/>
+                                <Setter TargetName="Flecha" Property="Foreground" Value="#F9AA33"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Button.Template>
             </Button>
 
-        </StackPanel>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="#F9AA33" VerticalAlignment="Center" Margin="0,1,10,0"/>
+                    <TextBlock Text="Configuración del Sistema" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                </StackPanel>
+                <TextBlock Text="Sincronización con Google Sheets, impresora predeterminada y motor dinámico de categorías"
+                           FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- CONTENIDO CON PESTAÑAS MODERNAS -->
+        <TabControl Grid.Row="1" Background="Transparent" BorderThickness="0">
+            <TabControl.Template>
+                <ControlTemplate TargetType="TabControl">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="*"/>
+                        </Grid.RowDefinitions>
+
+                        <Border Grid.Row="0"
+                                Background="{DynamicResource BgCardBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="11"
+                                HorizontalAlignment="Center"
+                                Margin="0,0,0,16">
+                            <TabPanel IsItemsHost="True"/>
+                        </Border>
+
+                        <ContentPresenter Grid.Row="1" ContentSource="SelectedContent"/>
+                    </Grid>
+                </ControlTemplate>
+            </TabControl.Template>
+
+            <!-- PESTAÑA 1: GENERAL -->
+            <TabItem Header="General e Impresora" Style="{StaticResource SegmentedTabItem}">
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="0,0,4,0">
+                    <Border Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="22"
+                            MaxWidth="680"
+                            VerticalAlignment="Top">
+                        <StackPanel>
+                            <!-- SWITCH MODO CLARO / OSCURO -->
+                            <Grid Margin="0,0,0,16">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="Apariencia de la Interfaz" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                    <TextBlock Text="Alterná entre tema claro y tema oscuro en toda la aplicación." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,2,0,0"/>
+                                </StackPanel>
+
+                                <ToggleButton HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"
+                                              Style="{DynamicResource ThemeSwitchStyle}"
+                                              IsChecked="{Binding EsModoOscuro, Source={x:Static services:ThemeService.Instance}, Mode=TwoWay}"/>
+                            </Grid>
+
+                            <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,16"/>
+
+                            <TextBlock Text="Conexión con Planilla Flex" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Pegá la URL completa de Google Sheets; el ID se extrae automáticamente." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,12"/>
+
+                            <TextBlock Text="ENLACE DE GOOGLE SHEETS" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5"/>
+                            <TextBox Text="{Binding UrlPlanilla, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource ModernThemedTextBox}"
+                                     Height="36" VerticalContentAlignment="Center" Margin="0,0,0,12"/>
+
+                            <TextBlock Text="ID DE PLANILLA DETECTADO (SOLO LECTURA)" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5"/>
+                            <TextBox Text="{Binding SpreadSheetId, Mode=OneWay}"
+                                     Style="{StaticResource ModernThemedTextBox}"
+                                     Height="36" VerticalContentAlignment="Center" IsReadOnly="True" Margin="0,0,0,16"/>
+
+                            <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,16"/>
+
+                            <TextBlock Text="Impresión de Etiquetas" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Seleccioná la impresora térmica o predeterminada para el despacho." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,10"/>
+
+                            <ComboBox ItemsSource="{Binding ListaImpresoras}"
+                                      SelectedItem="{Binding ImpresoraSeleccionada}"
+                                      Height="36" Padding="10,6" FontSize="13"
+                                      Background="#F8FAFC" Foreground="#0F172A"
+                                      BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                        </StackPanel>
+                    </Border>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- PESTAÑA 2: FILTROS DE CATEGORÍAS -->
+            <TabItem Header="Filtros de Categorías" Style="{StaticResource SegmentedTabItem}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <Grid Grid.Row="0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="265"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+
+                        <!-- TARJETA IZQUIERDA: ORDEN DE PRIORIDAD + AGREGAR -->
+                        <Border Grid.Column="0"
+                                Background="{DynamicResource BgCardBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="12"
+                                Margin="0,0,14,0">
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <Grid Grid.Row="0" Margin="4,0,2,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                                        <TextBlock Text="Orden de Evaluación" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="De arriba hacia abajo" FontSize="11" Foreground="{DynamicResource TextMutedBrush}"/>
+                                    </StackPanel>
+                                    <Button Grid.Column="1" Content="+ Nueva" Command="{Binding AgregarCategoriaCommand}"
+                                            Style="{StaticResource PrimaryIndigoButton}" FontSize="11.5" Padding="10,5" VerticalAlignment="Center"/>
+                                </Grid>
+
+                                <ListBox Grid.Row="1"
+                                         ItemsSource="{Binding ReglasCategorias}"
+                                         SelectedItem="{Binding ReglaSeleccionada}"
+                                         ItemContainerStyle="{StaticResource CategoryListBoxItem}"
+                                         Background="{DynamicResource BgInputBrush}"
+                                         BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                         BorderThickness="1"
+                                         Padding="3"
+                                         ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="Auto"/>
+                                                    <ColumnDefinition Width="*"/>
+                                                </Grid.ColumnDefinitions>
+                                                <Border Grid.Column="0" Width="20" Height="20" CornerRadius="10" Background="{DynamicResource BgHoverBrush}" Margin="0,0,8,0">
+                                                    <TextBlock Text="{Binding Prioridad}" FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                                </Border>
+                                                <TextBlock Grid.Column="1" Text="{Binding NombreMostrar}" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+
+                                <Grid Grid.Row="2" Margin="0,10,0,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="8"/>
+                                        <ColumnDefinition Width="*"/>
+                                    </Grid.ColumnDefinitions>
+                                    <Button Grid.Column="0" Content="↑ Subir" Command="{Binding SubirPrioridadCommand}"
+                                            Style="{StaticResource SecondaryThemedButton}" Padding="8,6"/>
+                                    <Button Grid.Column="2" Content="↓ Bajar" Command="{Binding BajarPrioridadCommand}"
+                                            Style="{StaticResource SecondaryThemedButton}" Padding="8,6"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+
+                        <!-- TARJETA DERECHA: NOMBRE Y REGLAS DE LA CATEGORÍA -->
+                        <Border Grid.Column="1"
+                                Background="{DynamicResource BgCardBrush}"
+                                BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                BorderThickness="1"
+                                CornerRadius="12"
+                                Padding="20,16">
+                            <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                <StackPanel>
+                                    <!-- CABECERA EDITABLE DE NOMBRE + BOTÓN ELIMINAR -->
+                                    <Grid Margin="0,0,0,14">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="Auto"/>
+                                            <ColumnDefinition Width="*"/>
+                                            <ColumnDefinition Width="Auto"/>
+                                        </Grid.ColumnDefinitions>
+
+                                        <Border Grid.Column="0" Background="{DynamicResource AccentPrimaryBrush}" CornerRadius="6" Padding="8,4" Margin="0,0,10,0" VerticalAlignment="Center">
+                                            <TextBlock Text="{Binding ReglaSeleccionada.Prioridad, StringFormat='PRIORIDAD #{0}'}" FontSize="10.5" FontWeight="Bold" Foreground="White"/>
+                                        </Border>
+
+                                        <TextBox Grid.Column="1"
+                                                 Text="{Binding ReglaSeleccionada.NombreMostrar, UpdateSourceTrigger=PropertyChanged}"
+                                                 TextChanged="FiltroTexto_TextChanged"
+                                                 Style="{StaticResource ModernThemedTextBox}"
+                                                 FontSize="15" FontWeight="Bold"
+                                                 Height="36" VerticalContentAlignment="Center"
+                                                 Margin="0,0,10,0"
+                                                 ToolTip="Editá el nombre visible de esta categoría"/>
+
+                                        <Button Grid.Column="2"
+                                                Content="Eliminar"
+                                                Command="{Binding EliminarCategoriaCommand}"
+                                                Style="{StaticResource DangerThemedButton}"
+                                                Padding="12,7" VerticalAlignment="Center"/>
+                                    </Grid>
+
+                                    <!-- INCLUIR -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                        <Border Background="#064E3B" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                            <TextBlock Text="INCLUIR" FontSize="10" FontWeight="Bold" Foreground="#34D399"/>
+                                        </Border>
+                                        <TextBlock Text="Palabras clave que activan esta categoría (separadas por coma)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBox Text="{Binding ReglaSeleccionada.IncluirTexto, UpdateSourceTrigger=PropertyChanged}"
+                                             TextChanged="FiltroTexto_TextChanged"
+                                             Style="{StaticResource ModernThemedTextBox}"
+                                             Height="62" TextWrapping="Wrap" VerticalContentAlignment="Top" Margin="0,0,0,12"/>
+
+                                    <!-- EXCLUIR -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                        <Border Background="#7F1D1D" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                            <TextBlock Text="EXCLUIR" FontSize="10" FontWeight="Bold" Foreground="#FCA5A5"/>
+                                        </Border>
+                                        <TextBlock Text="Palabras que descartan el artículo de esta categoría" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBox Text="{Binding ReglaSeleccionada.ExcluirTexto, UpdateSourceTrigger=PropertyChanged}"
+                                             TextChanged="FiltroTexto_TextChanged"
+                                             Style="{StaticResource ModernThemedTextBox}"
+                                             Height="50" TextWrapping="Wrap" VerticalContentAlignment="Top" Margin="0,0,0,12"/>
+
+                                    <!-- EXCEPCIONES -->
+                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,5">
+                                        <Border Background="#78350F" CornerRadius="4" Padding="6,2" Margin="0,0,8,0">
+                                            <TextBlock Text="EXCEPCIONES" FontSize="10" FontWeight="Bold" Foreground="#FCD34D"/>
+                                        </Border>
+                                        <TextBlock Text="Frases que salvan la exclusión (ej: sin cooler)" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                    <TextBox Text="{Binding ReglaSeleccionada.ExcepcionesTexto, UpdateSourceTrigger=PropertyChanged}"
+                                             TextChanged="FiltroTexto_TextChanged"
+                                             Style="{StaticResource ModernThemedTextBox}"
+                                             Height="36" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Border>
+                    </Grid>
+
+                    <!-- CONSOLA DE PRUEBA EN VIVO + ACCIONES -->
+                    <Border Grid.Row="1"
+                            Background="{DynamicResource BgCardBrush}"
+                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                            BorderThickness="1"
+                            CornerRadius="12"
+                            Padding="14,12"
+                            Margin="0,12,0,0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+
+                            <Grid Grid.Column="0" Margin="0,0,14,0">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto"/>
+                                    <RowDefinition Height="Auto"/>
+                                </Grid.RowDefinitions>
+
+                                <TextBlock Grid.Row="0" Text="SIMULADOR EN VIVO — Pegá el título de un producto para verificar su categoría:"
+                                           FontSize="10.5" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,6"/>
+
+                                <Grid Grid.Row="1">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <TextBox Grid.Column="0"
+                                             Text="{Binding TextoPruebaArticulo, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource ModernThemedTextBox}"
+                                             Height="34" VerticalContentAlignment="Center"/>
+                                    <Border Grid.Column="1"
+                                            Background="{DynamicResource BgInputBrush}"
+                                            BorderBrush="{DynamicResource BorderSubtleBrush}"
+                                            BorderThickness="1"
+                                            CornerRadius="8"
+                                            Padding="12,0"
+                                            Margin="8,0,0,0"
+                                            Height="34">
+                                        <TextBlock Text="{Binding ResultadoPruebaCategoria}"
+                                                   VerticalAlignment="Center"
+                                                   FontSize="12" FontWeight="Bold" Foreground="#F59E0B"/>
+                                    </Border>
+                                </Grid>
+                            </Grid>
+
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Bottom">
+                                <Button Content="Restaurar"
+                                        Command="{Binding RestaurarFiltrosCommand}"
+                                        Style="{StaticResource SecondaryThemedButton}"
+                                        Padding="12,8" Height="34" Margin="0,0,8,0"/>
+
+                                <Button Content="Aplicar Filtros"
+                                        Command="{Binding AplicarFiltrosCommand}"
+                                        Style="{StaticResource ApplyEmeraldButton}"
+                                        Padding="16,8" Height="34"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                </Grid>
+            </TabItem>
+
+        </TabControl>
+
+        <!-- BOTÓN GUARDAR GLOBAL INFERIOR -->
+        <Button Grid.Row="2"
+                Content="Guardar Configuración"
+                Click="BtnGuardar_Click"
+                Style="{StaticResource PrimaryIndigoButton}"
+                Margin="0,16,0,0"
+                Width="210" Height="40" HorizontalAlignment="Center"/>
+
     </Grid>
-    
 </UserControl>

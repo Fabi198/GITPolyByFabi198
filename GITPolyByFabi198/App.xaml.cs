@@ -13,7 +13,11 @@ namespace GITPolyByFabi198
 
         public static ProfileModel PerfilActivo { get; set; }
 
-
+        protected override void OnStartup(StartupEventArgs e)
+        {
+            base.OnStartup(e);
+            Services.ThemeService.Instance.InicializarDesdeConfig();
+        }
 
     }
 
