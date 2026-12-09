@@ -42,6 +42,8 @@ namespace GITPolyByFabi198.Moldes
                 OnPropertyChanged(nameof(TextoCompleto));
                 OnPropertyChanged(nameof(LineaPrincipal));
                 OnPropertyChanged(nameof(LineaSecundaria));
+                OnPropertyChanged(nameof(EsSinEtiqueta));
+                OnPropertyChanged(nameof(ColorEstadoFechaHex));
             }
         }
 
@@ -93,6 +95,10 @@ namespace GITPolyByFabi198.Moldes
 
         public bool TieneZona => !string.IsNullOrWhiteSpace(Zona);
 
+        public bool EsSinEtiqueta =>
+            !string.IsNullOrWhiteSpace(Etiqueta) &&
+            Etiqueta.Trim().Equals("Sin Etiqueta", StringComparison.OrdinalIgnoreCase);
+
         public string ZonaCorta
         {
             get
@@ -137,12 +143,15 @@ namespace GITPolyByFabi198.Moldes
         {
             get
             {
+                if (EsSinEtiqueta)
+                    return "#FACC15"; // Amarillo cuando no tiene etiqueta
+
                 if (string.IsNullOrWhiteSpace(Descripcion))
                     return "Transparent";
 
                 var match = Regex.Match(Descripcion, @"\[(\d{2})/(\d{2})\]");
                 if (!match.Success)
-                    return "Transparent"; // Sin fecha (ej: "Sin Etiqueta" o "Cargando...")
+                    return "Transparent"; // Sin fecha (ej: "Cargando...")
 
                 if (int.TryParse(match.Groups[1].Value, out int dia) &&
                     int.TryParse(match.Groups[2].Value, out int mes))

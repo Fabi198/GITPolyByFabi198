@@ -253,6 +253,9 @@ namespace GITPolyByFabi198.Services
         {
             if (string.IsNullOrWhiteSpace(texto)) return "";
 
+            // Normalizamos espacios múltiples para evitar cortes por tokens Tj/TJ del PDF
+            string textoNorm = Regex.Replace(texto, @"\s+", " ");
+
             var meses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
             {
                 { "ENE", "01" }, { "FEB", "02" }, { "MAR", "03" }, { "ABR", "04" },
@@ -260,10 +263,10 @@ namespace GITPolyByFabi198.Services
                 { "SEP", "09" }, { "SET", "09" }, { "OCT", "10" }, { "NOV", "11" }, { "DIC", "12" }
             };
 
-            // 1. PRIORIDAD ABSOLUTA (OCASA / Colecta): "Despachar: viernes 4/dic" o "Despachar: 04/12"
+            // 1. PRIORIDAD ABSOLUTA: "Despachar: miércoles 9/dic" (tolera tildes mal decodificadas y espacios alrededor de '/')
             var matchDespacharTexto = Regex.Match(
-                texto,
-                @"Despachar:\s*(?:[a-záéíóúñ]+\s+)?(\d{1,2})[\s/\-]+(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b",
+                textoNorm,
+                @"Despachar\s*:?\s*[^\d]{0,25}?(\d{1,2})\s*[/\-]\s*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b",
                 RegexOptions.IgnoreCase);
 
             if (matchDespacharTexto.Success)
@@ -276,9 +279,10 @@ namespace GITPolyByFabi198.Services
                 }
             }
 
+            // 2. "Despachar: 09/12" (numérico)
             var matchDespacharNum = Regex.Match(
-                texto,
-                @"Despachar:\s*(?:[a-záéíóúñ]+\s+)?(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b",
+                textoNorm,
+                @"Despachar\s*:?\s*[^\d]{0,25}?(\d{1,2})\s*/\s*(\d{1,2})(?:/\d{2,4})?\b",
                 RegexOptions.IgnoreCase);
 
             if (matchDespacharNum.Success)
@@ -288,16 +292,13 @@ namespace GITPolyByFabi198.Services
                 return $"{dia}/{mes}";
             }
 
-            // 2. FALLBACK: Etiquetas sin recuadro "Despachar:" (ej: Flex "03 DIC" o fechas numéricas estándar)
-            var matchNumerico = Regex.Match(texto, @"\b(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b");
-            if (matchNumerico.Success)
-            {
-                string dia = matchNumerico.Groups[1].Value.PadLeft(2, '0');
-                string mes = matchNumerico.Groups[2].Value.PadLeft(2, '0');
-                return $"{dia}/{mes}";
-            }
+            // 3. Fecha con mes abreviado en letras ("9/dic" o "03 DIC") ANTES que dd/MM/yyyy,
+            // porque Mercado Envíos usa mes en letras para despacho y dd/MM/yyyy para entrega estimada
+            var matchMesTexto = Regex.Match(
+                textoNorm,
+                @"\b(\d{1,2})\s*[/\-\s]\s*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b",
+                RegexOptions.IgnoreCase);
 
-            var matchMesTexto = Regex.Match(texto, @"\b(\d{1,2})[\s/\-]+(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b", RegexOptions.IgnoreCase);
             if (matchMesTexto.Success)
             {
                 string dia = matchMesTexto.Groups[1].Value.PadLeft(2, '0');
@@ -306,6 +307,15 @@ namespace GITPolyByFabi198.Services
                 {
                     return $"{dia}/{mesNum}";
                 }
+            }
+
+            // 4. ÚLTIMO FALLBACK: Fechas numéricas estándar dd/MM/yyyy
+            var matchNumerico = Regex.Match(textoNorm, @"\b(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b");
+            if (matchNumerico.Success)
+            {
+                string dia = matchNumerico.Groups[1].Value.PadLeft(2, '0');
+                string mes = matchNumerico.Groups[2].Value.PadLeft(2, '0');
+                return $"{dia}/{mes}";
             }
 
             return "";

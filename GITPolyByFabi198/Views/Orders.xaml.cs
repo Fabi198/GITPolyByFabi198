@@ -19,11 +19,12 @@ namespace GITPolyByFabi198.Views
         private OrdersViewModel _viewModel => (OrdersViewModel)this.DataContext;
         private readonly WebViewService _webViewService = WebViewService.Instance;
         private readonly LabelService _labelService = new LabelService();
+        private readonly StockService _stockService = new StockService();
         private string _urlDescargaEtiqueta = string.Empty;
         private string _urlOrdenOriginal = "";
         private bool _webViewInicializado = false;
 
-        // Estado del Modal de 3 Solapas (Historial / Stock / Venta Alta)
+        // Estado del Modal de 4 Solapas (Historial / Stock según Historial / Venta Alta / Stock Principal)
         private bool _webHistorialInicializado = false;
         private bool _webStockInicializado = false;
         private bool _webVentaAltaInicializado = false;
@@ -226,12 +227,12 @@ namespace GITPolyByFabi198.Views
         }
 
         // =========================================================================
-        // MODAL DE 3 SOLAPAS (HISTORIAL / STOCK SEGÚN HISTORIAL / ORDEN VENTA ALTA)
+        // MODAL DE 4 SOLAPAS (HISTORIAL / STOCK SEGÚN HISTORIAL / ORDEN VENTA ALTA / STOCK PRINCIPAL)
         // =========================================================================
 
         private void SeleccionarSolapaModal(int indice)
         {
-            // 0 = Historial | 1 = Stock según Historial | 2 = Orden de Venta Alta
+            // 0 = Historial | 1 = Stock según Historial | 2 = Orden de Venta Alta | 3 = Stock Principal
             PanelWebHistorial.Visibility = indice == 0 ? Visibility.Visible : Visibility.Collapsed;
             WebHistorial.Visibility = indice == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -241,9 +242,12 @@ namespace GITPolyByFabi198.Views
             PanelWebVentaAlta.Visibility = indice == 2 ? Visibility.Visible : Visibility.Collapsed;
             WebOrdenVentaAlta.Visibility = indice == 2 ? Visibility.Visible : Visibility.Collapsed;
 
+            PanelStockPrincipal.Visibility = indice == 3 ? Visibility.Visible : Visibility.Collapsed;
+
             Panel.SetZIndex(BtnTabModalHistorial, indice == 0 ? 2 : 1);
             Panel.SetZIndex(BtnTabModalStock, indice == 1 ? 2 : 1);
             Panel.SetZIndex(BtnTabModalVentaAlta, indice == 2 ? 2 : 1);
+            Panel.SetZIndex(BtnTabModalStockPrincipal, indice == 3 ? 2 : 1);
 
             var brushActivo = (Brush)FindResource("BgCardBrush");
             var brushInactivo = (Brush)FindResource("BgTabInactiveBrush");
@@ -258,6 +262,7 @@ namespace GITPolyByFabi198.Views
             ActualizarEstiloBotonSolapa(BtnTabModalStock, TxtTabModalStock, indice == 1, brushActivo, brushInactivo, brushStock, brushStock);
 
             ActualizarEstiloBotonSolapa(BtnTabModalVentaAlta, TxtTabModalVentaAlta, indice == 2, brushActivo, brushInactivo, textActivo, textInactivo);
+            ActualizarEstiloBotonSolapa(BtnTabModalStockPrincipal, TxtTabModalStockPrincipal, indice == 3, brushActivo, brushInactivo, textActivo, textInactivo);
         }
 
         private void ActualizarEstiloBotonSolapa(Button btn, TextBlock txt, bool activa, Brush bgActiva, Brush bgInactiva, Brush fgActiva, Brush fgInactiva)
@@ -313,6 +318,9 @@ namespace GITPolyByFabi198.Views
 
                             BadgeArticuloDetectado.Visibility = Visibility.Visible;
                             TxtArticuloDetectado.Text = $"Artículo ID: {articuloId}";
+
+                            // Precargamos también el ID en la solapa "Stock Principal"
+                            TxtStockPrincipalId.Text = articuloId;
 
                             // Pre-cargamos en segundo plano la consulta de stock con el ID obtenido
                             await PrepararYConsultarStockAsync(articuloId);
@@ -414,12 +422,65 @@ namespace GITPolyByFabi198.Views
             }
         }
 
+        private void BtnTabModalStockPrincipal_Click(object sender, RoutedEventArgs e)
+        {
+            SeleccionarSolapaModal(3);
+            TxtStockPrincipalId.Focus();
+            TxtStockPrincipalId.SelectAll();
+        }
+
+        private void TxtStockPrincipalId_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                BtnBuscarStockPrincipal_Click(BtnBuscarStockPrincipal, new RoutedEventArgs());
+            }
+        }
+
+        private async void BtnBuscarStockPrincipal_Click(object sender, RoutedEventArgs e)
+        {
+            string idArticulo = TxtStockPrincipalId.Text.Trim();
+            if (string.IsNullOrEmpty(idArticulo)) return;
+
+            BtnBuscarStockPrincipal.IsEnabled = false;
+            TxtStockPrincipalEstado.Text = "Consultando stock y estados de órdenes...";
+
+            try
+            {
+                var res = await _stockService.ConsultarStockPrincipalAsync(idArticulo);
+
+                TxtPrincipalFisico.Text = res.Fisico.ToString();
+                TxtPrincipalComprometido.Text = res.Comprometido.ToString();
+                TxtPrincipalDisponible.Text = res.Disponible.ToString();
+                TxtPrincipalOC.Text = res.OC.ToString();
+                TxtPrincipalProyectado.Text = res.Proyectado.ToString();
+
+                ItemsComprometidosPrincipal.ItemsSource = res.FilasComprometidos;
+
+                TxtTotalFisicosSinOrden.Text = res.FisicosSinOrden.ToString();
+                TxtTotalComprometidosEnOrdenes.Text = res.ComprometidosYEnOrdenes.ToString();
+
+                TxtStockPrincipalEstado.Text = res.NombreArticulo;
+            }
+            catch (Exception ex)
+            {
+                TxtStockPrincipalEstado.Text = "";
+                MessageBox.Show($"Error al consultar Stock Principal: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
+            finally
+            {
+                BtnBuscarStockPrincipal.IsEnabled = true;
+            }
+        }
+
         private async void CerrarModalHistorial()
         {
             ModalHistorialOverlay.Visibility = Visibility.Collapsed;
             WebHistorial.Visibility = Visibility.Collapsed;
             WebStockOrden.Visibility = Visibility.Collapsed;
             WebOrdenVentaAlta.Visibility = Visibility.Collapsed;
+            PanelStockPrincipal.Visibility = Visibility.Collapsed;
 
             WebPreview.Visibility = Visibility.Visible;
 
