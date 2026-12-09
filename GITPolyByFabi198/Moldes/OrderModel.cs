@@ -144,14 +144,24 @@ namespace GITPolyByFabi198.Moldes
             get
             {
                 if (EsSinEtiqueta)
-                    return "#FACC15"; // Amarillo cuando no tiene etiqueta
+                    return "#FACC15"; // Amarillo cuando dice "Sin Etiqueta"
 
                 if (string.IsNullOrWhiteSpace(Descripcion))
                     return "Transparent";
 
                 var match = Regex.Match(Descripcion, @"\[(\d{2})/(\d{2})\]");
                 if (!match.Success)
-                    return "Transparent"; // Sin fecha (ej: "Cargando...")
+                {
+                    // Si ya terminó de cargar, tiene etiqueta real, pero la etiqueta no tiene fecha -> Morado
+                    bool estaCargando =
+                        (!string.IsNullOrWhiteSpace(Etiqueta) && Etiqueta.Trim().Equals("Cargando...", StringComparison.OrdinalIgnoreCase)) ||
+                        Descripcion.Trim().StartsWith("Cargando", StringComparison.OrdinalIgnoreCase);
+
+                    if (!estaCargando && !string.IsNullOrWhiteSpace(Etiqueta))
+                        return "#9569fa"; // Morado (con etiqueta, sin fecha)
+
+                    return "Transparent";
+                }
 
                 if (int.TryParse(match.Groups[1].Value, out int dia) &&
                     int.TryParse(match.Groups[2].Value, out int mes))
@@ -159,7 +169,6 @@ namespace GITPolyByFabi198.Moldes
                     DateTime hoy = DateTime.Today;
                     int anio = hoy.Year;
 
-                    // Ajuste por cambio de año (ej: hoy es diciembre y la etiqueta es de enero, o viceversa)
                     if (hoy.Month == 12 && mes == 1) anio++;
                     else if (hoy.Month == 1 && mes == 12) anio--;
 

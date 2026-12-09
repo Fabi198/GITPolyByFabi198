@@ -782,8 +782,15 @@
                                                 <Expander.Header>
                                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding NombreMostrar}" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
-                                                        <Border Background="#475569" CornerRadius="10" Padding="7,1" Margin="7,0,0,0" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Ordenes.Count}" Foreground="White" FontSize="10.5" FontWeight="Bold"/>
+                                                        <Border Background="{Binding ColorBadgeHex}"
+        CornerRadius="10"
+        Padding="7,1"
+        Margin="7,0,0,0"
+        VerticalAlignment="Center">
+                                                            <TextBlock Text="{Binding Ordenes.Count}"
+               Foreground="{Binding ColorTextoBadgeHex}"
+               FontSize="10.5"
+               FontWeight="Bold"/>
                                                         </Border>
                                                     </StackPanel>
                                                 </Expander.Header>
@@ -962,22 +969,13 @@
                         </StackPanel>
                     </Grid>
 
-                    <!-- CONTENEDOR DEL WEBVIEW2 + GABO APOYADO ARRIBA A LA DERECHA -->
+                    <!-- CONTENEDOR DEL WEBVIEW2 -->
                     <Grid Grid.Row="1">
                         <Border BorderBrush="{DynamicResource BorderStrongBrush}" BorderThickness="1.5" CornerRadius="8" Background="#F8FAFC" ClipToBounds="True">
                             <wpf:WebView2 x:Name="WebPreview"/>
                         </Border>
 
-                        <!-- Gabo apoyado sobre el borde superior del WebView2 -->
-                        <Image Source="pack://application:,,,/Assets/gabo_enojado.png"
-                               Panel.ZIndex="10"
-                               Width="68"
-                               Height="68"
-                               Stretch="Uniform"
-                               HorizontalAlignment="Right"
-                               VerticalAlignment="Top"
-                               Margin="0,-54,125,0"
-                               IsHitTestVisible="False"/>
+                        
                     </Grid>
                 </Grid>
             </Border>
