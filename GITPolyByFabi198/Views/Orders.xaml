@@ -358,7 +358,7 @@
                                FontWeight="{Binding FontWeight, RelativeSource={RelativeSource AncestorType=ListBoxItem}}"/>
 
                     <TextBlock Text="{Binding LineaSecundaria, Mode=OneWay}"
-                               FontSize="10.5"
+                               FontSize="11.8"
                                Margin="0,1,0,0"
                                Opacity="0.82"
                                TextTrimming="CharacterEllipsis"
