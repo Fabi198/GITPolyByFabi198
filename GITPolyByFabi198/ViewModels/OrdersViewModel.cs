@@ -21,6 +21,7 @@ namespace GITPolyByFabi198.ViewModels
         private readonly AuthService _authService = AuthService.Instance;
         private readonly OrdersService _ordersService = new OrdersService();
         private readonly LabelService _labelService = new LabelService();
+        private readonly EnviaService _enviaService = new EnviaService();
         private readonly DispatcherTimer _timerFlexEnVivo;
 
         // Carpeta local para persistencia diaria de órdenes cerradas
@@ -100,6 +101,8 @@ namespace GITPolyByFabi198.ViewModels
         [ObservableProperty]
         private bool _esBetaTester = false;
 
+        public bool EsTiendaShopify => string.Equals(IdTiendaSeleccionada, "279", StringComparison.OrdinalIgnoreCase);
+
         public ConcurrentQueue<string> ColaIdsParaEnriquecer { get; } = new ConcurrentQueue<string>();
 
         public OrdersViewModel()
@@ -120,6 +123,72 @@ namespace GITPolyByFabi198.ViewModels
                 InicialPerfilActivo = NombrePerfilActivo.Substring(0, 1).ToUpper();
                 AvatarUrlPerfilActivo = App.PerfilActivo.AvatarUrl ?? "";
                 EsBetaTester = App.PerfilActivo.EsBetaTester;
+            }
+        }
+
+        /// <summary>
+        /// Ejecuta en segundo plano todo el ciclo de Envia.com para órdenes de Shopify (279)
+        /// sin abrir el WebPreview, reportando cada paso del progreso.
+        /// </summary>
+        public async Task<(bool exito, string rutaPdf, string mensaje)> ProcesarEtiquetaShopifyEnSegundoPlanoAsync(
+            string orderId,
+            Action<string> onProgreso = null)
+        {
+            if (string.IsNullOrWhiteSpace(orderId))
+                return (false, null, "No hay ninguna orden seleccionada.");
+
+            void NotificarPaso(string texto)
+            {
+                TxtEstadoCarga = texto;
+                onProgreso?.Invoke(texto);
+            }
+
+            try
+            {
+                MostrarProgressBar = true;
+                NotificarPaso($"Consultando orden #{orderId} en GIT...");
+
+                string baseUrl = UrlModel.BaseUrl.TrimEnd('/');
+                string urlCheckout = $"{baseUrl}/modulos/sales_orders/so_check_out/so_check_out?sales_order={orderId}";
+                string htmlCheckout = await _authService.GetHtmlPageAsync(urlCheckout);
+
+                string shopifyId = EnviaService.ExtraerShopifyId(htmlCheckout);
+                if (string.IsNullOrWhiteSpace(shopifyId))
+                {
+                    return (false, null, "No se encontró 'Orden desde Shopify ID' en las Notas Internas de esta orden.");
+                }
+
+                NotificarPaso($"Buscando pedido Shopify {shopifyId} en Envia.com...");
+                var infoEnvia = await _enviaService.BuscarOrdenPorShopifyIdAsync(shopifyId);
+
+                if (infoEnvia == null)
+                {
+                    return (false, null, $"No se encontró la orden de Shopify {shopifyId} en Envia.com.");
+                }
+
+                if (!infoEnvia.TieneEtiqueta)
+                {
+                    NotificarPaso($"Creando envío y generando guía ({infoEnvia.OrderNumber})...");
+                }
+                else
+                {
+                    NotificarPaso($"Descargando etiqueta existente ({infoEnvia.OrderNumber})...");
+                }
+
+                string carpetaTemp = Path.Combine(Path.GetTempPath(), "GITPolyEtiquetas");
+                var (rutaPdf, infoActualizada) = await _enviaService.ObtenerOGenerarEtiquetaPdfAsync(shopifyId, carpetaTemp);
+
+                NotificarPaso($"Imprimiendo etiqueta {infoActualizada.OrderNumber} ({infoActualizada.TrackingNumber})...");
+
+                return (true, rutaPdf, $"Etiqueta {infoActualizada.OrderNumber} ({infoActualizada.TrackingNumber}) impresa correctamente.");
+            }
+            catch (Exception ex)
+            {
+                return (false, null, $"Error en Envia.com: {ex.Message}");
+            }
+            finally
+            {
+                MostrarProgressBar = false;
             }
         }
 
@@ -537,6 +606,7 @@ namespace GITPolyByFabi198.ViewModels
             TxtEstadoCarga = $"Conectando con {tiendaId}...";
             ColaIdsParaEnriquecer.Clear();
             OrdenesAbiertas.Clear();
+            _ordersService.LimpiarCacheEnvia();
             _isScanningTask1Active = true;
 
             string urlFeeder = UrlModel.BuscarOrdenes;

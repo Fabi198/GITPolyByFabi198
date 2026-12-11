@@ -1,6 +1,7 @@
 ﻿using GITPolyByFabi198.Moldes;
 using HtmlAgilityPack;
 using PdfSharp.Drawing;
+using PdfSharp.Pdf;
 using PdfSharp.Pdf.IO;
 using System;
 using System.Collections.Generic;
@@ -21,6 +22,58 @@ namespace GITPolyByFabi198.Services
 
         public LabelService()
         {
+        }
+
+        /// <summary>
+        /// Imprime un PDF ya descargado localmente (como las etiquetas 10x15 de Envia.com).
+        /// - Si la impresora configurada es térmica (DebeRecortarEtiqueta == true): imprime directo sin recortar (ya es 4x6).
+        /// - Si la impresora es común/A4 (DebeRecortarEtiqueta == false): lo centra en una página A4 a escala real para que no salga gigante.
+        /// </summary>
+        public Task ImprimirPdfLocalAsync(string rutaPdf)
+        {
+            if (string.IsNullOrWhiteSpace(rutaPdf) || !File.Exists(rutaPdf))
+                throw new FileNotFoundException("No se encontró el archivo PDF de la etiqueta para imprimir.", rutaPdf);
+
+            string rutaFinal = _printService.DebeRecortarEtiqueta()
+                ? rutaPdf
+                : AdecuarEtiquetaParaHojaA4(rutaPdf);
+
+            System.Diagnostics.Debug.WriteLine($"[Envia Print] Imprimiendo PDF local (Térmica={_printService.DebeRecortarEtiqueta()}): {rutaFinal}");
+            _printService.ImprimirEtiquetaSilenciosa(rutaFinal);
+
+            return Task.CompletedTask;
+        }
+
+        /// <summary>
+        /// Coloca una etiqueta 10x15 (STOCK_4X6) dentro de una hoja A4 manteniendo sus dimensiones físicas reales (~10x15 cm)
+        /// en la esquina superior izquierda, evitando que el driver de impresora A4 la escale gigante a toda la hoja.
+        /// </summary>
+        private string AdecuarEtiquetaParaHojaA4(string rutaPdfOriginal)
+        {
+            string rutaPdfA4 = Path.Combine(
+                Path.GetDirectoryName(rutaPdfOriginal) ?? Path.GetTempPath(),
+                Path.GetFileNameWithoutExtension(rutaPdfOriginal) + "_a4.pdf");
+
+            using (var form = XPdfForm.FromFile(rutaPdfOriginal))
+            using (var docA4 = new PdfDocument())
+            {
+                PdfPage pageA4 = docA4.AddPage();
+                pageA4.Size = PdfSharp.PageSize.A4;
+
+                using (XGraphics gfx = XGraphics.FromPdfPage(pageA4))
+                {
+                    // Tamaño real 10x15 cm en puntos PDF (1 cm ≈ 28.35 pt -> ~283 x 425 pt)
+                    double anchoDestino = XUnit.FromCentimeter(10.0).Point;
+                    double altoDestino = XUnit.FromCentimeter(15.0).Point;
+                    double margen = XUnit.FromCentimeter(1.0).Point;
+
+                    gfx.DrawImage(form, new XRect(margen, margen, anchoDestino, altoDestino));
+                }
+
+                docA4.Save(rutaPdfA4);
+            }
+
+            return rutaPdfA4;
         }
 
         public async Task<LabelResult> CargarEtiquetaOrdenAsync(string idOrden)
@@ -253,7 +306,6 @@ namespace GITPolyByFabi198.Services
         {
             if (string.IsNullOrWhiteSpace(texto)) return "";
 
-            // Normalizamos espacios múltiples para evitar cortes por tokens Tj/TJ del PDF
             string textoNorm = Regex.Replace(texto, @"\s+", " ");
 
             var meses = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
@@ -263,7 +315,6 @@ namespace GITPolyByFabi198.Services
                 { "SEP", "09" }, { "SET", "09" }, { "OCT", "10" }, { "NOV", "11" }, { "DIC", "12" }
             };
 
-            // 1. PRIORIDAD ABSOLUTA: "Despachar: miércoles 9/dic" (tolera tildes mal decodificadas y espacios alrededor de '/')
             var matchDespacharTexto = Regex.Match(
                 textoNorm,
                 @"Despachar\s*:?\s*[^\d]{0,25}?(\d{1,2})\s*[/\-]\s*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b",
@@ -279,7 +330,6 @@ namespace GITPolyByFabi198.Services
                 }
             }
 
-            // 2. "Despachar: 09/12" (numérico)
             var matchDespacharNum = Regex.Match(
                 textoNorm,
                 @"Despachar\s*:?\s*[^\d]{0,25}?(\d{1,2})\s*/\s*(\d{1,2})(?:/\d{2,4})?\b",
@@ -292,8 +342,6 @@ namespace GITPolyByFabi198.Services
                 return $"{dia}/{mes}";
             }
 
-            // 3. Fecha con mes abreviado en letras ("9/dic" o "03 DIC") ANTES que dd/MM/yyyy,
-            // porque Mercado Envíos usa mes en letras para despacho y dd/MM/yyyy para entrega estimada
             var matchMesTexto = Regex.Match(
                 textoNorm,
                 @"\b(\d{1,2})\s*[/\-\s]\s*(ENE|FEB|MAR|ABR|MAY|JUN|JUL|AGO|SEP|SET|OCT|NOV|DIC)[A-Z]*\b",
@@ -309,7 +357,6 @@ namespace GITPolyByFabi198.Services
                 }
             }
 
-            // 4. ÚLTIMO FALLBACK: Fechas numéricas estándar dd/MM/yyyy
             var matchNumerico = Regex.Match(textoNorm, @"\b(\d{1,2})/(\d{1,2})(?:/\d{2,4})?\b");
             if (matchNumerico.Success)
             {

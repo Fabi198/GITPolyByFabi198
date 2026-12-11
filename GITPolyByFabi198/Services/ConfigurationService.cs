@@ -255,5 +255,7 @@ namespace GITPolyByFabi198.Services
             }
             return sb.ToString().Normalize(NormalizationForm.FormC).Trim();
         }
+
+
     }
 }

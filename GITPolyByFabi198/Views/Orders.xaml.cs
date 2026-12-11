@@ -218,7 +218,6 @@ namespace GITPolyByFabi198.Views
 
         private void CoreWebView2_ScriptDialogOpening(object sender, Microsoft.Web.WebView2.Core.CoreWebView2ScriptDialogOpeningEventArgs e)
         {
-            // Acepta automáticamente cualquier cartel de confirmación (Aceptar/Cancelar) sin mostrarlo ni pedir Enter
             if (e.Kind == Microsoft.Web.WebView2.Core.CoreWebView2ScriptDialogKind.Confirm)
             {
                 e.Accept();
@@ -232,7 +231,6 @@ namespace GITPolyByFabi198.Views
 
         private void SeleccionarSolapaModal(int indice)
         {
-            // 0 = Historial | 1 = Stock según Historial | 2 = Orden de Venta Alta | 3 = Stock Principal
             PanelWebHistorial.Visibility = indice == 0 ? Visibility.Visible : Visibility.Collapsed;
             WebHistorial.Visibility = indice == 0 ? Visibility.Visible : Visibility.Collapsed;
 
@@ -311,7 +309,6 @@ namespace GITPolyByFabi198.Views
                             _ultimoArticuloIdHistorial = articuloId;
                             _articuloIdPendienteStock = articuloId;
 
-                            // Habilitamos la solapa "Stock según Historial"
                             BtnTabModalStock.IsEnabled = true;
                             DotTabStock.Fill = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
                             TxtTabModalStock.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#10B981"));
@@ -319,10 +316,8 @@ namespace GITPolyByFabi198.Views
                             BadgeArticuloDetectado.Visibility = Visibility.Visible;
                             TxtArticuloDetectado.Text = $"Artículo ID: {articuloId}";
 
-                            // Precargamos también el ID en la solapa "Stock Principal"
                             TxtStockPrincipalId.Text = articuloId;
 
-                            // Pre-cargamos en segundo plano la consulta de stock con el ID obtenido
                             await PrepararYConsultarStockAsync(articuloId);
                         }
                     };
@@ -484,7 +479,6 @@ namespace GITPolyByFabi198.Views
 
             WebPreview.Visibility = Visibility.Visible;
 
-            // Devolvemos el foco al WebView de órdenes y re-inyectamos el script de foco del input
             if (_webViewInicializado && WebPreview.CoreWebView2 != null && _ordenCargada)
             {
                 await Dispatcher.InvokeAsync(() => { }, DispatcherPriority.Render);
@@ -630,6 +624,56 @@ namespace GITPolyByFabi198.Views
 
         private async void BtnEtiqueta_Click(object sender, RoutedEventArgs e)
         {
+            // FLUJO SHOPIFY (279) -> ENVIACOM EN SEGUNDO PLANO (sin abrir WebPreview)
+            if (_viewModel.EsTiendaShopify)
+            {
+                string idOrden = !string.IsNullOrWhiteSpace(_viewModel.DetallesActuales?.Id)
+                    ? _viewModel.DetallesActuales.Id
+                    : _idOrdenMain;
+
+                if (string.IsNullOrWhiteSpace(idOrden))
+                {
+                    MessageBox.Show("Seleccioná o cargá una orden primero.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
+                    return;
+                }
+
+                this.Cursor = Cursors.Wait;
+                MostrarOverlayAccion("Iniciando envío en Envia.com...");
+
+                try
+                {
+                    var (exito, rutaPdf, mensaje) = await _viewModel.ProcesarEtiquetaShopifyEnSegundoPlanoAsync(
+                        idOrden,
+                        paso => Dispatcher.Invoke(() => MostrarOverlayAccion(paso))
+                    );
+
+                    if (!exito || string.IsNullOrWhiteSpace(rutaPdf))
+                    {
+                        OcultarOverlayAccion();
+                        MessageBox.Show(mensaje, "Envia.com", MessageBoxButton.OK, MessageBoxImage.Warning);
+                        return;
+                    }
+
+                    MostrarOverlayAccion("Mandando etiqueta a la impresora...");
+                    await _labelService.ImprimirPdfLocalAsync(rutaPdf);
+
+                    OcultarOverlayAccion();
+                }
+                catch (Exception ex)
+                {
+                    OcultarOverlayAccion();
+                    MessageBox.Show($"Ocurrió un error al generar/imprimir la etiqueta de Envia.com: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
+                }
+                finally
+                {
+                    OcultarOverlayAccion();
+                    this.Cursor = Cursors.Arrow;
+                }
+
+                return;
+            }
+
+            // FLUJO MERCADOLIBRE / OCASA / FLEX (comportamiento actual)
             var etiqueta = _viewModel.DetallesActuales?.Etiqueta;
 
             if (etiqueta != null && etiqueta.TieneEtiqueta)
@@ -850,7 +894,6 @@ namespace GITPolyByFabi198.Views
 
         private void ComboTiendas_PreviewKeyDown(object sender, KeyEventArgs e)
         {
-            // Solo dispara la búsqueda si el desplegable está cerrado (si está abierto, Enter sirve para elegir el ítem)
             if (e.Key == Key.Enter && !ComboTiendas.IsDropDownOpen)
             {
                 e.Handled = true;
@@ -918,7 +961,7 @@ namespace GITPolyByFabi198.Views
                 e.Handled = true;
                 System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+A detectada.");
 
-                if (_ordenCargada)
+                if (_ordenCargada || _viewModel.EsTiendaShopify)
                 {
                     BtnEtiqueta_Click(this, new RoutedEventArgs());
                 }
@@ -940,8 +983,6 @@ namespace GITPolyByFabi198.Views
                     string resultadoScript = await WebPreview.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.scriptCerrarListaDeEmpaque);
                     System.Diagnostics.Debug.WriteLine($"[JavaScript] Resultado del click: {resultadoScript}");
 
-                    // Si encontró y clickeó el botón "Close Packing List", marcamos la bandera
-                    // para que al recargar la página cierre la orden automáticamente
                     if (resultadoScript != null && resultadoScript.Contains("Click ejecutado"))
                     {
                         _cerrandoListaDeEmpaque = true;

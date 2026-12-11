@@ -16,8 +16,16 @@ namespace GITPolyByFabi198.Services
         private readonly AuthService _authService = AuthService.Instance;
         private readonly LabelService _labelService = new LabelService();
         private readonly GoogleService _googleService = GoogleService.Instance;
+        private readonly EnviaService _enviaService = new EnviaService();
+
+        private HashSet<string> _shopifyIdsCorreoCache = null;
 
         public OrdersService() { }
+
+        public void LimpiarCacheEnvia()
+        {
+            _shopifyIdsCorreoCache = null;
+        }
 
         public async Task<OrdenDetails> ProcesarBusquedaDeOrdenAsync(string idOrden, bool _webViewInicializado)
         {
@@ -79,7 +87,6 @@ namespace GITPolyByFabi198.Services
 
         private string ExtraerIdListaEmpaque(HtmlDocument doc)
         {
-            // 1. Busca cualquier <a> que contenga checkout y id=
             var nodos = doc.DocumentNode.SelectNodes("//a[contains(@href, 'checkout')]");
             if (nodos != null)
             {
@@ -95,7 +102,6 @@ namespace GITPolyByFabi198.Services
                 }
             }
 
-            // 2. Fallback: busca en todo el HTML por si viene en un onclick o script
             var matchHtml = Regex.Match(doc.DocumentNode.OuterHtml, @"checkout/?\?id=(\d+)");
             if (matchHtml.Success)
             {
@@ -124,11 +130,10 @@ namespace GITPolyByFabi198.Services
                 string baseUrlLimpia = UrlModel.BaseUrl.TrimEnd('/');
                 string urlFeeder = $"{baseUrlLimpia}/modulos/sales_orders/checkout/sopl_items_feeder";
 
-                // 1. Llamada limpia idéntica al init de PaginatedAjaxGrid (solo search_params)
                 var formData = new Dictionary<string, string>
-        {
-            { "id", idListaEmpaque }
-        };
+                {
+                    { "id", idListaEmpaque }
+                };
 
                 string jsonResponse = "";
                 try
@@ -137,12 +142,11 @@ namespace GITPolyByFabi198.Services
                 }
                 catch
                 {
-                    // Fallback por si el endpoint requiere el parámetro de página basado en var_name ("items")
                     var formDataPaginado = new Dictionary<string, string>
-            {
-                { "id", idListaEmpaque },
-                { "tg_paginate_items_no", "1" }
-            };
+                    {
+                        { "id", idListaEmpaque },
+                        { "tg_paginate_items_no", "1" }
+                    };
                     jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formDataPaginado);
                 }
 
@@ -198,6 +202,12 @@ namespace GITPolyByFabi198.Services
         {
             var result = new OrdersPerPageResult();
             var tempOrdenes = new List<OrdenModel>();
+            bool esShopify = string.Equals(idTienda, "279", StringComparison.OrdinalIgnoreCase);
+
+            if (esShopify && (paginaActual == 1 || _shopifyIdsCorreoCache == null))
+            {
+                _shopifyIdsCorreoCache = await _enviaService.ObtenerShopifyIdsCorreoArgentinoAsync();
+            }
 
             var formData = new Dictionary<string, string>
             {
@@ -230,18 +240,44 @@ namespace GITPolyByFabi198.Services
 
                         foreach (JsonElement orden in ordersArray.EnumerateArray())
                         {
-                            string mlCarrier = orden.GetProperty("ml_carrier").GetString() ?? "";
-                            if (!mlCarrier.Contains("MERCADO ENVÍOS")) continue;
-
                             string claseCss = "";
                             if (orden.TryGetProperty("__row_attributes", out JsonElement rowAttrs) && rowAttrs.TryGetProperty("class", out JsonElement classProp))
                             {
                                 claseCss = classProp.GetString() ?? "";
                             }
-                            if (claseCss == "all_pls_closed") continue;
 
                             string actionsHtml = orden.GetProperty("actions").GetString() ?? "";
                             string idOrden = ExtraerIdDeActions(actionsHtml);
+
+                            if (esShopify)
+                            {
+                                // 1. En Shopify (279): traemos solo las órdenes en amarillo (sin preparar)
+                                if (!string.Equals(claseCss, "no_serials", StringComparison.OrdinalIgnoreCase))
+                                    continue;
+
+                                // 2. Verificamos que el método de envío en Envia.com sea Correo Argentino (domicilio o sucursal)
+                                string rawFila = orden.GetRawText();
+                                string shopifyId = EnviaService.ExtraerShopifyId(rawFila);
+
+                                if (string.IsNullOrWhiteSpace(shopifyId))
+                                {
+                                    string htmlOrden = await _authService.GetHtmlPageAsync($"{UrlModel.BuscarOrden}{idOrden}");
+                                    shopifyId = EnviaService.ExtraerShopifyId(htmlOrden);
+                                }
+
+                                if (string.IsNullOrWhiteSpace(shopifyId) || _shopifyIdsCorreoCache == null || !_shopifyIdsCorreoCache.Contains(shopifyId))
+                                    continue;
+                            }
+                            else
+                            {
+                                // En Mallweb / Surfweb: filtramos por MERCADO ENVÍOS y descartamos las cerradas
+                                string mlCarrier = orden.TryGetProperty("ml_carrier", out JsonElement mlProp)
+                                    ? (mlProp.GetString() ?? "")
+                                    : "";
+
+                                if (!mlCarrier.Contains("MERCADO ENVÍOS")) continue;
+                                if (claseCss == "all_pls_closed") continue;
+                            }
 
                             tempOrdenes.Add(new OrdenModel { Id = idOrden });
                         }

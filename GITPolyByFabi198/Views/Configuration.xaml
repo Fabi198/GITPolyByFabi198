@@ -274,7 +274,7 @@
                     <TextBlock Text="&#xE713;" FontFamily="Segoe MDL2 Assets" FontSize="20" Foreground="#F9AA33" VerticalAlignment="Center" Margin="0,1,10,0"/>
                     <TextBlock Text="Configuración del Sistema" FontSize="22" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}"/>
                 </StackPanel>
-                <TextBlock Text="Sincronización con Google Sheets, impresora predeterminada y motor dinámico de categorías"
+                <TextBlock Text="Sincronización con Google Sheets, impresora predeterminada, Envia.com y motor dinámico de categorías"
                            FontSize="12.5" Foreground="{DynamicResource TextMutedBrush}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
             </StackPanel>
         </Grid>
@@ -352,7 +352,42 @@
                                       SelectedItem="{Binding ImpresoraSeleccionada}"
                                       Height="36" Padding="10,6" FontSize="13"
                                       Background="#F8FAFC" Foreground="#0F172A"
-                                      BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"/>
+                                      BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1"
+                                      Margin="0,0,0,16"/>
+
+                            <Border Height="1" Background="{DynamicResource BorderSubtleBrush}" Margin="0,0,0,16"/>
+
+                            <!-- APARTADO ENVIA.COM (SHOPIFY) -->
+                            <TextBlock Text="Integración Envia.com (Shopify)" FontSize="15" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                            <TextBlock Text="Credenciales y API Key permanente para generar e imprimir etiquetas automáticamente." FontSize="12" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,12"/>
+
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*"/>
+                                    <ColumnDefinition Width="12"/>
+                                    <ColumnDefinition Width="*"/>
+                                </Grid.ColumnDefinitions>
+
+                                <StackPanel Grid.Column="0">
+                                    <TextBlock Text="USUARIO / EMAIL ENVIA" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5"/>
+                                    <TextBox Text="{Binding EnviaUsuario, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource ModernThemedTextBox}"
+                                             Height="36" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Text="CONTRASEÑA ENVIA" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5"/>
+                                    <TextBox Text="{Binding EnviaContrasena, UpdateSourceTrigger=PropertyChanged}"
+                                             Style="{StaticResource ModernThemedTextBox}"
+                                             Height="36" VerticalContentAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+
+                            <TextBlock Text="TOKEN / API KEY DE PRODUCCIÓN" FontSize="11" FontWeight="Bold" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,5"/>
+                            <TextBox Text="{Binding EnviaToken, UpdateSourceTrigger=PropertyChanged}"
+                                     Style="{StaticResource ModernThemedTextBox}"
+                                     FontFamily="Consolas"
+                                     Height="36" VerticalContentAlignment="Center"/>
                         </StackPanel>
                     </Border>
                 </ScrollViewer>

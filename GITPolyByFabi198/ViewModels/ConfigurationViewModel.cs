@@ -28,6 +28,15 @@ namespace GITPolyByFabi198.ViewModels
         private string impresoraSeleccionada = string.Empty;
 
         [ObservableProperty]
+        private string enviaUsuario = string.Empty;
+
+        [ObservableProperty]
+        private string enviaContrasena = string.Empty;
+
+        [ObservableProperty]
+        private string enviaToken = string.Empty;
+
+        [ObservableProperty]
         private ObservableCollection<CategoriaRegla> reglasCategorias = new();
 
         [ObservableProperty]
@@ -56,6 +65,10 @@ namespace GITPolyByFabi198.ViewModels
             spreadSheetId = configActual.SpreadSheetId;
             CargarImpresorasDelSistema();
             ImpresoraSeleccionada = configActual.ImpresoraEtiquetas;
+
+            EnviaUsuario = configActual.EnviaUsuario;
+            EnviaContrasena = configActual.EnviaContrasena;
+            EnviaToken = configActual.EnviaToken;
 
             var reglas = _configService.CargarReglasCategorias()
                 .OrderBy(r => r.Prioridad)
@@ -253,7 +266,10 @@ namespace GITPolyByFabi198.ViewModels
                     UrlPlanilla = this.urlPlanilla?.Trim(),
                     SpreadSheetId = this.SpreadSheetId?.Trim(),
                     ImpresoraEtiquetas = this.ImpresoraSeleccionada,
-                    EsModoOscuro = ThemeService.Instance.EsModoOscuro
+                    EsModoOscuro = ThemeService.Instance.EsModoOscuro,
+                    EnviaUsuario = this.EnviaUsuario?.Trim(),
+                    EnviaContrasena = this.EnviaContrasena,
+                    EnviaToken = this.EnviaToken?.Trim()
                 };
 
                 _configService.GuardarConfiguracion(nuevaConfig);

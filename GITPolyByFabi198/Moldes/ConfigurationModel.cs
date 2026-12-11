@@ -13,6 +13,11 @@ namespace GITPolyByFabi198.Moldes
         public string ImpresoraEtiquetas { get; set; } = string.Empty;
         public bool EsModoOscuro { get; set; } = false;
 
+        // Credenciales y API Key de Envia.com (Shopify)
+        public string EnviaUsuario { get; set; } = string.Empty;
+        public string EnviaContrasena { get; set; } = string.Empty;
+        public string EnviaToken { get; set; } = string.Empty;
+
         public string ExtraerIdDeUrl(string url)
         {
             try
