@@ -18,6 +18,7 @@ namespace GITPolyByFabi198.Moldes
         private string _zona = "";
         private bool _tieneSeparadorAbiertas = false;
         private bool _tieneSeparadorCategorias = false;
+        private DateTime? _fechaCierre;
 
         public string Id
         {
@@ -78,6 +79,19 @@ namespace GITPolyByFabi198.Moldes
                 OnPropertyChanged(nameof(ColorZonaHex));
                 OnPropertyChanged(nameof(ColorTextoZonaHex));
                 OnPropertyChanged(nameof(TieneZona));
+            }
+        }
+
+        public DateTime? FechaCierre
+        {
+            get => _fechaCierre;
+            set
+            {
+                if (_fechaCierre != value)
+                {
+                    _fechaCierre = value;
+                    OnPropertyChanged();
+                }
             }
         }
 

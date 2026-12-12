@@ -16,8 +16,8 @@ namespace GITPolyByFabi198.Services
         public long EnviaInternalId { get; set; }
         public long ShopId { get; set; } = 102096;
         public string ShopifyId { get; set; } = "";
-        public string OrderNumber { get; set; } = "";     // Ej: #4084
-        public string OrderNumberRaw { get; set; } = "";  // Ej: 4084
+        public string OrderNumber { get; set; } = "";     // Ej: #4086
+        public string OrderNumberRaw { get; set; } = "";  // Ej: 4086
         public string TrackingNumber { get; set; } = "";
         public string Carrier { get; set; } = "";
         public string Service { get; set; } = "";
@@ -285,6 +285,29 @@ namespace GITPolyByFabi198.Services
             return null;
         }
 
+        private async Task NotificarUiPromptsReviewAsync(string carrier)
+        {
+            try
+            {
+                var payload = new
+                {
+                    carriers = new[]
+                    {
+                        new { carrier_id = 127, carrier = carrier.ToLowerInvariant() }
+                    }
+                };
+
+                using var req = new HttpRequestMessage(HttpMethod.Post, "https://queries.envia.com/user-carrier-ui-prompts/review");
+                req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", BearerToken);
+                req.Headers.TryAddWithoutValidation("Origin", "https://shipping.envia.com");
+                req.Headers.TryAddWithoutValidation("Referer", "https://shipping.envia.com/");
+                req.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+
+                using var resp = await _httpClient.SendAsync(req);
+            }
+            catch { }
+        }
+
         private async Task<EnviaOrdenInfo> GenerarGuiaYVincularAsync(EnviaOrdenInfo info)
         {
             using var doc = JsonDocument.Parse(info.RawOrderJson);
@@ -300,7 +323,10 @@ namespace GITPolyByFabi198.Services
             if (string.IsNullOrWhiteSpace(info.Carrier) || string.IsNullOrWhiteSpace(info.Service))
                 throw new Exception($"La orden {info.OrderNumber} no tiene carrier/servicio asignado ({info.ShippingMethod}).");
 
-            // Extraemos el branchCode si es envío a sucursal (ej: "345-NGF" -> "NGF")
+            bool esSucursal =
+                info.Service.IndexOf("suc", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                info.ShippingMethod.IndexOf("sucursal", StringComparison.OrdinalIgnoreCase) >= 0;
+
             string branchCode = GetStr(dest, "branch_code");
             if (string.IsNullOrWhiteSpace(branchCode))
                 branchCode = GetStr(dest, "branchCode");
@@ -334,15 +360,20 @@ namespace GITPolyByFabi198.Services
             string destCountry = GetStr(dest, "country_code", "AR");
             string fullNameCliente = $"{destFull} - {destStreet}, C.P: {destPostal}";
 
-            string latitudSucursal = null;
-            string longitudSucursal = null;
-            string localitySucursal = null;
-            bool? deliverySucursal = null;
-            bool? admissionSucursal = null;
+            // 0. Paso previo que dispara el modal antes de generar
+            await NotificarUiPromptsReviewAsync(info.Carrier);
 
-            // Si es envío a sucursal, completamos calle, número, CP, ciudad y coordenadas de la sucursal
-            if (!string.IsNullOrWhiteSpace(branchCode))
+            // Armamos destination idéntico al HAR real:
+            // - Domicilio: incluye locationIden:null, is_favorite:null, latitude:null, longitude:null
+            // - Sucursal: completa calle/altura/CP/ciudad/provincia de la sucursal + branchCode, latitude, longitude, delivery, locality, admission
+            object destinationPayload;
+
+            if (esSucursal && !string.IsNullOrWhiteSpace(branchCode))
             {
+                string latitudSucursal = null;
+                string longitudSucursal = null;
+                string localitySucursal = destCity;
+
                 var sucursal = await ObtenerDatosSucursalAsync(info.Carrier, destCountry, branchCode);
                 if (sucursal.HasValue)
                 {
@@ -364,9 +395,89 @@ namespace GITPolyByFabi198.Services
                     latitudSucursal = GetStr(s, "latitude", null);
                     longitudSucursal = GetStr(s, "longitude", null);
                     localitySucursal = GetStr(s, "locality", destCity);
-                    deliverySucursal = true;
-                    admissionSucursal = true;
                 }
+
+                destinationPayload = new
+                {
+                    number = destNumber,
+                    postalCode = destPostal,
+                    type = 2,
+                    fullName = fullNameCliente,
+                    category_id = 1,
+                    name = destFull,
+                    company = GetStr(dest, "company"),
+                    lastName = destLast,
+                    countryCode = destCountry,
+                    firstName = destFirst,
+                    country = destCountry,
+                    email = GetStr(dest, "email"),
+                    phone = GetStr(dest, "phone"),
+                    phoneCode = destCountry,
+                    city = destCity,
+                    state = destState,
+                    street = destStreet,
+                    district = "",
+                    stateCode = destState,
+                    reference = GetStr(dest, "reference"),
+                    category = 1,
+                    streetNumber = "",
+                    errors = false,
+                    district_select = "",
+                    city_select = "",
+                    interior_number = "",
+                    locationIden = (string)null,
+                    shop_id = info.ShopId,
+                    is_favorite = (bool?)null,
+                    error = false,
+                    branchCode = branchCode,
+                    state_registration = "",
+                    latitude = latitudSucursal,
+                    longitude = longitudSucursal,
+                    alias = "",
+                    delivery = true,
+                    locality = localitySucursal,
+                    admission = true
+                };
+            }
+            else
+            {
+                destinationPayload = new
+                {
+                    number = destNumber,
+                    postalCode = destPostal,
+                    type = 2,
+                    fullName = fullNameCliente,
+                    category_id = 1,
+                    name = destFull,
+                    company = GetStr(dest, "company"),
+                    lastName = destLast,
+                    countryCode = destCountry,
+                    firstName = destFirst,
+                    country = destCountry,
+                    email = GetStr(dest, "email"),
+                    phone = GetStr(dest, "phone"),
+                    phoneCode = destCountry,
+                    city = destCity,
+                    state = destState,
+                    street = destStreet,
+                    district = "",
+                    stateCode = destState,
+                    reference = GetStr(dest, "reference"),
+                    category = 1,
+                    streetNumber = "",
+                    errors = false,
+                    district_select = "",
+                    city_select = "",
+                    interior_number = "",
+                    locationIden = (string)null,
+                    shop_id = info.ShopId,
+                    is_favorite = (bool?)null,
+                    error = false,
+                    state_registration = "",
+                    latitude = (double?)null,
+                    longitude = (double?)null,
+                    alias = ""
+                };
             }
 
             // 1. Generar guía: POST https://api-private.envia.com/ship/generate?carrier=...
@@ -410,47 +521,7 @@ namespace GITPolyByFabi198.Services
                     longitude = (double?)null,
                     alias = ""
                 },
-                destination = new
-                {
-                    number = destNumber,
-                    postalCode = destPostal,
-                    type = 2,
-                    fullName = fullNameCliente,
-                    category_id = 1,
-                    name = destFull,
-                    company = GetStr(dest, "company"),
-                    lastName = destLast,
-                    countryCode = destCountry,
-                    firstName = destFirst,
-                    country = destCountry,
-                    email = GetStr(dest, "email"),
-                    phone = GetStr(dest, "phone"),
-                    phoneCode = destCountry,
-                    city = destCity,
-                    state = destState,
-                    street = destStreet,
-                    district = "",
-                    stateCode = destState,
-                    reference = GetStr(dest, "reference"),
-                    category = 1,
-                    streetNumber = "",
-                    errors = false,
-                    district_select = "",
-                    city_select = "",
-                    interior_number = "",
-                    locationIden = (string)null,
-                    shop_id = info.ShopId,
-                    is_favorite = (bool?)null,
-                    error = false,
-                    branchCode = string.IsNullOrWhiteSpace(branchCode) ? null : branchCode,
-                    state_registration = "",
-                    latitude = latitudSucursal,
-                    longitude = longitudSucursal,
-                    alias = "",
-                    delivery = deliverySucursal,
-                    locality = localitySucursal,
-                    admission = admissionSucursal
-                },
+                destination = destinationPayload,
                 packages = new[]
                 {
                     new
@@ -522,22 +593,22 @@ namespace GITPolyByFabi198.Services
             info.TrackingNumber = data0.GetProperty("trackingNumber").GetString();
             info.PdfUrl = data0.GetProperty("label").GetString();
 
-            // 2. Registrar envío en Envia.com: POST https://queries.envia.com/order-shipments
-            await RegistrarOrderShipmentPostAsync(pkgId, info.TrackingNumber);
+            // 2. Registrar envío en Envia.com: POST https://queries.envia.com/orders/{shopId}/{orderId}/fulfillment/order-shipments
+            await RegistrarOrderShipmentPostAsync(info.ShopId, info.EnviaInternalId, pkgId, info.TrackingNumber);
 
             // 3. Registrar fulfillment en Shopify: POST https://queries.envia.com/tmp-fulfillment/{shopId}/{shopifyId}
             string fulfillmentId = await RegistrarFulfillmentShopifyAsync(info, pkg0);
 
-            // 4. Actualizar order-shipments con fulfillment_id: PUT https://queries.envia.com/order-shipments
+            // 4. Actualizar order-shipments con fulfillment_id: PUT https://queries.envia.com/orders/{shopId}/{orderId}/fulfillment/order-shipments
             if (!string.IsNullOrWhiteSpace(fulfillmentId))
             {
-                await ActualizarOrderShipmentPutAsync(info.TrackingNumber, fulfillmentId);
+                await ActualizarOrderShipmentPutAsync(info.ShopId, info.EnviaInternalId, info.TrackingNumber, fulfillmentId);
             }
 
             return info;
         }
 
-        private async Task RegistrarOrderShipmentPostAsync(long packageId, string trackingNumber)
+        private async Task RegistrarOrderShipmentPostAsync(long shopId, long enviaOrderId, long packageId, string trackingNumber)
         {
             var payload = new
             {
@@ -547,7 +618,8 @@ namespace GITPolyByFabi198.Services
                 shipment_method = "normal"
             };
 
-            using var req = new HttpRequestMessage(HttpMethod.Post, "https://queries.envia.com/order-shipments");
+            string url = $"https://queries.envia.com/orders/{shopId}/{enviaOrderId}/fulfillment/order-shipments";
+            using var req = new HttpRequestMessage(HttpMethod.Post, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", BearerToken);
             req.Headers.TryAddWithoutValidation("Origin", "https://shipping.envia.com");
             req.Headers.TryAddWithoutValidation("Referer", "https://shipping.envia.com/");
@@ -562,6 +634,7 @@ namespace GITPolyByFabi198.Services
             string urlFulfillment = $"https://queries.envia.com/tmp-fulfillment/{info.ShopId}/{info.ShopifyId}";
             long pkgId = pkg0.GetProperty("id").GetInt64();
             string fulfillmentInfo = GetStr(pkg0.GetProperty("fulfillment"), "fulfillment_info");
+            var dims = pkg0.GetProperty("dimensions");
 
             var itemsList = new List<object>();
             if (pkg0.TryGetProperty("products", out var prods) && prods.ValueKind == JsonValueKind.Array)
@@ -581,6 +654,13 @@ namespace GITPolyByFabi198.Services
                 ? "Correo Argentino"
                 : info.Carrier;
 
+            string lengthStr = dims.TryGetProperty("length", out var l) ? l.GetRawText() : "15";
+            string widthStr = dims.TryGetProperty("width", out var wd) ? wd.GetRawText() : "15";
+            string heightStr = dims.TryGetProperty("height", out var h) ? h.GetRawText() : "10";
+            string weightStr = pkg0.TryGetProperty("weight", out var w) ? w.GetRawText() : "1";
+            string lengthUnit = GetStr(pkg0, "length_unit", "CM");
+            string weightUnit = GetStr(pkg0, "weight_unit", "KG");
+
             var payload = new
             {
                 fulfillment = new
@@ -597,7 +677,21 @@ namespace GITPolyByFabi198.Services
                     package = new
                     {
                         id = pkgId.ToString(),
-                        fulfillmentInfo = fulfillmentInfo
+                        fulfillmentInfo = fulfillmentInfo,
+                        dimensions = new
+                        {
+                            length = lengthStr,
+                            width = widthStr,
+                            height = heightStr,
+                            weight = weightStr
+                        },
+                        units = new
+                        {
+                            length = lengthUnit,
+                            width = lengthUnit,
+                            height = lengthUnit,
+                            weight = weightUnit
+                        }
                     },
                     fileUrl = info.PdfUrl
                 },
@@ -634,7 +728,7 @@ namespace GITPolyByFabi198.Services
             }
         }
 
-        private async Task ActualizarOrderShipmentPutAsync(string trackingNumber, string fulfillmentId)
+        private async Task ActualizarOrderShipmentPutAsync(long shopId, long enviaOrderId, string trackingNumber, string fulfillmentId)
         {
             var payload = new
             {
@@ -644,7 +738,8 @@ namespace GITPolyByFabi198.Services
                 fulfillment_method = "normal"
             };
 
-            using var req = new HttpRequestMessage(HttpMethod.Put, "https://queries.envia.com/order-shipments");
+            string url = $"https://queries.envia.com/orders/{shopId}/{enviaOrderId}/fulfillment/order-shipments";
+            using var req = new HttpRequestMessage(HttpMethod.Put, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", BearerToken);
             req.Headers.TryAddWithoutValidation("Origin", "https://shipping.envia.com");
             req.Headers.TryAddWithoutValidation("Referer", "https://shipping.envia.com/");

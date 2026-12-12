@@ -433,6 +433,79 @@ namespace GITPolyByFabi198.Views
             }
         }
 
+        private void TxtBuscarSemanal_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                EjecutarBusquedaSemanal();
+                e.Handled = true;
+            }
+        }
+
+        private void BtnBuscarSemanal_Click(object sender, RoutedEventArgs e)
+        {
+            EjecutarBusquedaSemanal();
+        }
+
+        private void EjecutarBusquedaSemanal()
+        {
+            string criterio = TxtBuscarSemanal.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(criterio))
+            {
+                MessageBox.Show("Ingresá un ID de orden completo o los últimos 4 números de etiqueta.",
+                                "Buscar en Historial Semanal", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var resultados = _viewModel.BuscarEnHistorialSemanal(criterio);
+
+            if (resultados == null || resultados.Count == 0)
+            {
+                string tipo = criterio.Length > 4 ? "ID de orden" : "últimos 4 dígitos de etiqueta";
+                MessageBox.Show($"No se encontró ninguna orden cerrada en los últimos 7 días con ese {tipo}: '{criterio}'.",
+                                "Sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            LstResultadosSemanal.ItemsSource = resultados;
+            TxtSubtituloBusquedaSemanal.Text = $"{resultados.Count} coincidencia(s) para \"{criterio}\":";
+            TxtCopiadoSemanalFeedback.Text = "";
+
+            WebPreview.Visibility = Visibility.Collapsed;
+            ModalBusquedaSemanalOverlay.Visibility = Visibility.Visible;
+        }
+
+        private void BtnCopiarIdSemanal_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string id && !string.IsNullOrWhiteSpace(id))
+            {
+                Clipboard.SetText(id);
+                TxtCopiadoSemanalFeedback.Text = $"✓ ID {id} copiado al portapapeles";
+            }
+        }
+
+        private void CerrarModalBusquedaSemanal()
+        {
+            ModalBusquedaSemanalOverlay.Visibility = Visibility.Collapsed;
+            WebPreview.Visibility = Visibility.Visible;
+        }
+
+        private void BtnCerrarModalBusquedaSemanal_Click(object sender, RoutedEventArgs e)
+        {
+            CerrarModalBusquedaSemanal();
+        }
+
+        private void ModalBusquedaSemanalOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            CerrarModalBusquedaSemanal();
+        }
+
+        private void ModalBusquedaSemanalCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            // Evita que los clics dentro de la tarjeta cierren el overlay
+            e.Handled = true;
+        }
+
         private async void BtnBuscarStockPrincipal_Click(object sender, RoutedEventArgs e)
         {
             string idArticulo = TxtStockPrincipalId.Text.Trim();
@@ -947,6 +1020,14 @@ namespace GITPolyByFabi198.Views
 
         private async void Window_GlobalKeyDown(object sender, KeyEventArgs e)
         {
+            if (e.Key == Key.Escape && ModalBusquedaSemanalOverlay.Visibility == Visibility.Visible)
+            {
+                e.Handled = true;
+                CerrarModalBusquedaSemanal();
+                return;
+            }
+
+
             // Cerrar modal de historial con Escape si está abierto
             if (e.Key == Key.Escape && ModalHistorialOverlay.Visibility == Visibility.Visible)
             {

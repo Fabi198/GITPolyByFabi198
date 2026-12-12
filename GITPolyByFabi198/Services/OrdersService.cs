@@ -4,7 +4,10 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -25,6 +28,59 @@ namespace GITPolyByFabi198.Services
         public void LimpiarCacheEnvia()
         {
             _shopifyIdsCorreoCache = null;
+        }
+
+        public async Task<bool> SubirDocumentoOrdenAsync(string idOrden, string rutaPdfLocal, string trackingNumber)
+        {
+            if (string.IsNullOrWhiteSpace(idOrden) || string.IsNullOrWhiteSpace(rutaPdfLocal) || !File.Exists(rutaPdfLocal))
+                return false;
+
+            try
+            {
+                var handler = new HttpClientHandler
+                {
+                    CookieContainer = _authService.GetCookieContainer(),
+                    UseCookies = true
+                };
+
+                using var client = new HttpClient(handler);
+                string baseUrlLimpia = UrlModel.BaseUrl.TrimEnd('/');
+                string idLimpio = idOrden.Trim();
+                string url = $"{baseUrlLimpia}/modulos/sales_orders/so_check_out/add_document/?so={Uri.EscapeDataString(idLimpio)}";
+
+                using var form = new MultipartFormDataContent();
+                string descripcion = !string.IsNullOrWhiteSpace(trackingNumber)
+                    ? trackingNumber.Trim()
+                    : Path.GetFileNameWithoutExtension(rutaPdfLocal);
+
+                form.Add(new StringContent(descripcion), "description");
+                form.Add(new StringContent(""), "notes");
+                form.Add(new StringContent("27"), "type"); // 27 = Etiqueta de Despacho
+
+                byte[] pdfBytes = await File.ReadAllBytesAsync(rutaPdfLocal);
+                var fileContent = new ByteArrayContent(pdfBytes);
+                fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+                string nombreArchivo = $"{descripcion}.pdf";
+                form.Add(fileContent, "document", nombreArchivo);
+
+                form.Add(new StringContent("form_documents"), "_ajax_form_parent_id");
+
+                using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                request.Headers.Referrer = new Uri($"{baseUrlLimpia}/modulos/sales_orders/so_check_out/so_check_out?sales_order={idLimpio}");
+                request.Content = form;
+
+                using var response = await client.SendAsync(request);
+                if (!response.IsSuccessStatusCode)
+                    return false;
+
+                string htmlRespuesta = await response.Content.ReadAsStringAsync();
+                return htmlRespuesta.Contains("\"status\": \"OK\"") || htmlRespuesta.Contains("Cambios guardados exitosamente");
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[SUBIR DOC GIT ERROR] Orden {idOrden}: {ex.Message}");
+                return false;
+            }
         }
 
         public async Task<OrdenDetails> ProcesarBusquedaDeOrdenAsync(string idOrden, bool _webViewInicializado)

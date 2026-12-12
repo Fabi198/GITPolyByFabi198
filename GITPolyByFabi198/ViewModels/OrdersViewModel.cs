@@ -8,6 +8,7 @@ using System.Collections.ObjectModel;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -24,8 +25,9 @@ namespace GITPolyByFabi198.ViewModels
         private readonly EnviaService _enviaService = new EnviaService();
         private readonly DispatcherTimer _timerFlexEnVivo;
 
-        // Carpeta local para persistencia diaria de órdenes cerradas
-        private readonly string _carpetaHistorial = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HistorialDiario");
+        // Carpeta y lista completa para retención semanal (7 días) de órdenes cerradas
+        private readonly string _carpetaHistorial = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HistorialSemanal");
+        private List<OrdenModel> _historialSemanalCompleto = new();
 
         private bool _isScanningTask1Active = false;
         private bool _procesandoBusquedaExterna = false;
@@ -107,8 +109,8 @@ namespace GITPolyByFabi198.ViewModels
 
         public OrdersViewModel()
         {
-            // 1. Limpiamos archivos de días anteriores y cargamos las órdenes cerradas de hoy
-            InicializarHistorialDiario();
+            // 1. Purgamos registros mayores a 7 días, guardamos el JSON semanal y cargamos en UI solo los de hoy
+            InicializarHistorialSemanal();
 
             _timerFlexEnVivo = new DispatcherTimer();
             _timerFlexEnVivo.Interval = TimeSpan.FromSeconds(15);
@@ -128,7 +130,7 @@ namespace GITPolyByFabi198.ViewModels
 
         /// <summary>
         /// Ejecuta en segundo plano todo el ciclo de Envia.com para órdenes de Shopify (279)
-        /// sin abrir el WebPreview, reportando cada paso del progreso.
+        /// sin abrir el WebPreview, sube el PDF adjunto a GIT y reporta cada paso del progreso.
         /// </summary>
         public async Task<(bool exito, string rutaPdf, string mensaje)> ProcesarEtiquetaShopifyEnSegundoPlanoAsync(
             string orderId,
@@ -178,6 +180,23 @@ namespace GITPolyByFabi198.ViewModels
                 string carpetaTemp = Path.Combine(Path.GetTempPath(), "GITPolyEtiquetas");
                 var (rutaPdf, infoActualizada) = await _enviaService.ObtenerOGenerarEtiquetaPdfAsync(shopifyId, carpetaTemp);
 
+                // Subimos automáticamente el PDF de la etiqueta como documento adjunto en GIT (solo Shopify)
+                NotificarPaso($"Adjuntando etiqueta {infoActualizada.TrackingNumber} en GIT...");
+                bool subidaOk = await _ordersService.SubirDocumentoOrdenAsync(orderId, rutaPdf, infoActualizada.TrackingNumber);
+
+                if (subidaOk && !string.IsNullOrWhiteSpace(infoActualizada.TrackingNumber))
+                {
+                    string etiquetaFormateada = _labelService.FormatearNombreEtiqueta($"{infoActualizada.TrackingNumber}.pdf");
+                    if (_ordenesAbiertasPorId.TryGetValue(orderId.Trim(), out var ordenLocal))
+                    {
+                        ordenLocal.Etiqueta = etiquetaFormateada;
+                    }
+                    if (DetallesActuales != null && string.Equals(DetallesActuales.Id?.Trim(), orderId.Trim(), StringComparison.OrdinalIgnoreCase))
+                    {
+                        DetallesActuales.Etiqueta = await _labelService.CargarEtiquetaOrdenAsync(orderId.Trim());
+                    }
+                }
+
                 NotificarPaso($"Imprimiendo etiqueta {infoActualizada.OrderNumber} ({infoActualizada.TrackingNumber})...");
 
                 return (true, rutaPdf, $"Etiqueta {infoActualizada.OrderNumber} ({infoActualizada.TrackingNumber}) impresa correctamente.");
@@ -210,13 +229,12 @@ namespace GITPolyByFabi198.ViewModels
             }
         }
 
-        private string ObtenerRutaArchivoHoy()
+        private string ObtenerRutaArchivoSemanal()
         {
-            string fechaHoy = DateTime.Today.ToString("yyyy-MM-dd");
-            return Path.Combine(_carpetaHistorial, $"ordenes_cerradas_{fechaHoy}.json");
+            return Path.Combine(_carpetaHistorial, "ordenes_cerradas_semanal.json");
         }
 
-        private void InicializarHistorialDiario()
+        private void InicializarHistorialSemanal()
         {
             try
             {
@@ -225,56 +243,74 @@ namespace GITPolyByFabi198.ViewModels
                     Directory.CreateDirectory(_carpetaHistorial);
                 }
 
-                string archivoHoy = ObtenerRutaArchivoHoy();
-                string nombreArchivoHoy = Path.GetFileName(archivoHoy);
+                string carpetaDiariaVieja = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "HistorialDiario");
+                string archivoSemanal = ObtenerRutaArchivoSemanal();
 
-                // Borrar cualquier registro local de días anteriores
-                foreach (string archivo in Directory.GetFiles(_carpetaHistorial, "ordenes_cerradas_*.json"))
+                var listaAcumulada = new List<OrdenModel>();
+                DateTime limite7Dias = DateTime.Now.AddDays(-7);
+
+                if (File.Exists(archivoSemanal))
                 {
-                    if (!Path.GetFileName(archivo).Equals(nombreArchivoHoy, StringComparison.OrdinalIgnoreCase))
+                    string json = File.ReadAllText(archivoSemanal);
+                    var guardadas = JsonSerializer.Deserialize<List<OrdenModel>>(json);
+                    if (guardadas != null) listaAcumulada.AddRange(guardadas);
+                }
+
+                // Migración única si quedó algún archivo del formato diario anterior
+                if (Directory.Exists(carpetaDiariaVieja))
+                {
+                    foreach (string f in Directory.GetFiles(carpetaDiariaVieja, "ordenes_cerradas_*.json"))
                     {
                         try
                         {
-                            File.Delete(archivo);
-                            System.Diagnostics.Debug.WriteLine($"[Historial] Archivo antiguo eliminado: {Path.GetFileName(archivo)}");
+                            var viejas = JsonSerializer.Deserialize<List<OrdenModel>>(File.ReadAllText(f));
+                            if (viejas != null)
+                            {
+                                foreach (var v in viejas)
+                                {
+                                    v.FechaCierre ??= File.GetLastWriteTime(f);
+                                    if (!listaAcumulada.Any(x => x.Id == v.Id))
+                                        listaAcumulada.Add(v);
+                                }
+                            }
+                            File.Delete(f);
                         }
-                        catch (Exception exDel)
-                        {
-                            System.Diagnostics.Debug.WriteLine($"[Historial] No se pudo borrar {archivo}: {exDel.Message}");
-                        }
+                        catch { }
                     }
                 }
 
-                // Cargar las órdenes cerradas guardadas hoy (si existen)
-                if (File.Exists(archivoHoy))
+                // Purgamos al iniciar la app cualquier orden mayor a 7 días
+                _historialSemanalCompleto = listaAcumulada
+                    .Where(o => (o.FechaCierre ?? DateTime.Now) >= limite7Dias)
+                    .OrderByDescending(o => o.FechaCierre ?? DateTime.MinValue)
+                    .ToList();
+
+                GuardarHistorialSemanal();
+
+                // En la lista visual de la app (OrdenesCerradas) mostramos SOLO las cerradas de HOY
+                foreach (var orden in _historialSemanalCompleto.Where(o => (o.FechaCierre ?? DateTime.Now).Date == DateTime.Today))
                 {
-                    string json = File.ReadAllText(archivoHoy);
-                    var listaGuardada = JsonSerializer.Deserialize<List<OrdenModel>>(json);
-
-                    if (listaGuardada != null && listaGuardada.Count > 0)
+                    orden.TieneSeparadorAbiertas = false;
+                    orden.TieneSeparadorCategorias = false;
+                    if (!string.IsNullOrEmpty(orden.Id) && !_ordenesCerradasPorId.ContainsKey(orden.Id))
                     {
-                        foreach (var orden in listaGuardada)
-                        {
-                            orden.TieneSeparadorAbiertas = false;
-                            orden.TieneSeparadorCategorias = false;
-                            if (!string.IsNullOrEmpty(orden.Id) && !_ordenesCerradasPorId.ContainsKey(orden.Id))
-                            {
-                                OrdenesCerradas.Add(orden); // Se mantiene el orden ya guardado (la primera del JSON ya es la más nueva)
-                                _ordenesCerradasPorId[orden.Id] = orden;
-                            }
-                        }
-
-                        IsExpCerradasExpanded = true;
+                        OrdenesCerradas.Add(orden);
+                        _ordenesCerradasPorId[orden.Id] = orden;
                     }
+                }
+
+                if (OrdenesCerradas.Count > 0)
+                {
+                    IsExpCerradasExpanded = true;
                 }
             }
             catch (Exception ex)
             {
-                System.Diagnostics.Debug.WriteLine($"[Historial Error] Al inicializar historial diario: {ex.Message}");
+                System.Diagnostics.Debug.WriteLine($"[Historial Error] Al inicializar historial semanal: {ex.Message}");
             }
         }
 
-        private void GuardarHistorialDiario()
+        private void GuardarHistorialSemanal()
         {
             try
             {
@@ -283,14 +319,60 @@ namespace GITPolyByFabi198.ViewModels
                     Directory.CreateDirectory(_carpetaHistorial);
                 }
 
-                string archivoHoy = ObtenerRutaArchivoHoy();
+                string archivoSemanal = ObtenerRutaArchivoSemanal();
                 var opciones = new JsonSerializerOptions { WriteIndented = true };
-                string json = JsonSerializer.Serialize(OrdenesCerradas.ToList(), opciones);
-                File.WriteAllText(archivoHoy, json);
+                string json = JsonSerializer.Serialize(_historialSemanalCompleto, opciones);
+                File.WriteAllText(archivoSemanal, json);
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine($"[Historial Error] Al guardar órdenes cerradas: {ex.Message}");
+            }
+        }
+
+        private static string AgregarMarcaHoraCierre(string descripcion, DateTime momentoCierre)
+        {
+            string descBase = string.IsNullOrWhiteSpace(descripcion) ? "Orden Cerrada" : descripcion.Trim();
+            string sello = momentoCierre.ToString("HH:mm:ss dd/MM/yyyy");
+
+            descBase = Regex.Replace(
+                descBase,
+                @"\s*\[\d{2}:\d{2}:\d{2}\s+\d{2}/\d{2}/\d{4}\]$",
+                "").Trim();
+
+            return $"{descBase} [{sello}]";
+        }
+
+        private void ActualizarEnHistorialSemanal(OrdenModel orden)
+        {
+            if (orden == null || string.IsNullOrWhiteSpace(orden.Id)) return;
+
+            _historialSemanalCompleto.RemoveAll(o => string.Equals(o.Id?.Trim(), orden.Id.Trim(), StringComparison.OrdinalIgnoreCase));
+            _historialSemanalCompleto.Insert(0, orden);
+            GuardarHistorialSemanal();
+        }
+
+        public List<OrdenModel> BuscarEnHistorialSemanal(string criterio)
+        {
+            if (string.IsNullOrWhiteSpace(criterio))
+                return new List<OrdenModel>();
+
+            string q = criterio.Trim();
+            bool esNumeroPedidoCompleto = q.Length > 4;
+
+            if (esNumeroPedidoCompleto)
+            {
+                return _historialSemanalCompleto
+                    .Where(o => !string.IsNullOrEmpty(o.Id) &&
+                                string.Equals(o.Id.Trim(), q, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+            else
+            {
+                return _historialSemanalCompleto
+                    .Where(o => !string.IsNullOrEmpty(o.Etiqueta) &&
+                                o.Etiqueta.Trim().EndsWith(q, StringComparison.OrdinalIgnoreCase))
+                    .ToList();
             }
         }
 
@@ -366,6 +448,7 @@ namespace GITPolyByFabi198.ViewModels
 
             try
             {
+                DateTime ahora = DateTime.Now;
                 OrdenModel ordenProcesada = null;
 
                 // 1. Intentamos obtener la orden directamente del diccionario (RÁPIDO)
@@ -381,32 +464,39 @@ namespace GITPolyByFabi198.ViewModels
                 // 2. Limpiamos las listas de categorías dinámicas por ID
                 RemoverOrdenDeTodasLasCategorias(idOrden);
 
-                // Si ya estaba en cerradas hoy, la movemos arriba de todo
+                // Si ya estaba en cerradas hoy, actualizamos su hora/fecha y la movemos arriba de todo
                 if (_ordenesCerradasPorId.TryGetValue(idOrden, out var yaCerrada))
                 {
+                    string descOrigen = ordenProcesada != null ? ordenProcesada.Descripcion : yaCerrada.Descripcion;
+                    yaCerrada.Descripcion = AgregarMarcaHoraCierre(descOrigen, ahora);
+                    yaCerrada.FechaCierre = ahora;
+
                     if (ordenProcesada != null)
                     {
-                        yaCerrada.Descripcion = ordenProcesada.Descripcion;
                         yaCerrada.Etiqueta = ordenProcesada.Etiqueta;
                         yaCerrada.Tienda = ordenProcesada.Tienda;
-                        yaCerrada.TieneSeparadorAbiertas = false;
-                        yaCerrada.TieneSeparadorCategorias = false;
-
-                        OrdenesCerradas.Remove(yaCerrada);
-                        OrdenesCerradas.Insert(0, yaCerrada);
-                        GuardarHistorialDiario();
                     }
+
+                    yaCerrada.TieneSeparadorAbiertas = false;
+                    yaCerrada.TieneSeparadorCategorias = false;
+
+                    OrdenesCerradas.Remove(yaCerrada);
+                    OrdenesCerradas.Insert(0, yaCerrada);
+                    ActualizarEnHistorialSemanal(yaCerrada);
                     return true;
                 }
 
                 // Al cerrar una orden nueva:
                 if (ordenProcesada != null)
                 {
+                    ordenProcesada.Descripcion = AgregarMarcaHoraCierre(ordenProcesada.Descripcion, ahora);
+                    ordenProcesada.FechaCierre = ahora;
                     ordenProcesada.TieneSeparadorAbiertas = false;
                     ordenProcesada.TieneSeparadorCategorias = false;
+
                     OrdenesCerradas.Insert(0, ordenProcesada);
                     _ordenesCerradasPorId[ordenProcesada.Id] = ordenProcesada;
-                    GuardarHistorialDiario();
+                    ActualizarEnHistorialSemanal(ordenProcesada);
                     return true;
                 }
                 else
@@ -414,14 +504,15 @@ namespace GITPolyByFabi198.ViewModels
                     var newOrder = new OrdenModel
                     {
                         Id = idOrden,
-                        Descripcion = "Orden Cerrada (Contingencia)",
+                        Descripcion = AgregarMarcaHoraCierre("Orden Cerrada (Contingencia)", ahora),
+                        FechaCierre = ahora,
                         Zona = "Contingencia",
                         TieneSeparadorAbiertas = false,
                         TieneSeparadorCategorias = false
                     };
                     OrdenesCerradas.Insert(0, newOrder);
                     _ordenesCerradasPorId[newOrder.Id] = newOrder;
-                    GuardarHistorialDiario();
+                    ActualizarEnHistorialSemanal(newOrder);
                     return true;
                 }
             }
