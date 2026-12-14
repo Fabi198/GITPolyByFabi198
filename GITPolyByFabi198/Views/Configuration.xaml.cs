@@ -1,47 +1,47 @@
 ﻿using GITPolyByFabi198.ViewModels;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
-using System.Windows.Data;
-using System.Windows.Documents;
 using System.Windows.Input;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
-using System.Windows.Navigation;
-using System.Windows.Shapes;
 
 namespace GITPolyByFabi198.Views
 {
-    
     public partial class Configuration : UserControl
     {
-
-        private ConfigurationViewModel _viewModel => (ConfigurationViewModel)this.DataContext;
+        private ConfigurationViewModel ViewModel => DataContext as ConfigurationViewModel;
 
         public Configuration()
+    : this(App.Services.CreateConfigurationViewModel())
+        {
+        }
+
+        public Configuration(ConfigurationViewModel viewModel)
         {
             InitializeComponent();
 
-            this.DataContext = new ConfigurationViewModel();
-            _viewModel.OnGuardadoExitoso += ConfigurationViewModel_OnGuardadoExitoso;
+            DataContext = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+            viewModel.OnGuardadoExitoso += ConfigurationViewModel_OnGuardadoExitoso;
+            Unloaded += Configuration_Unloaded;
+        }
+
+        private void Configuration_Unloaded(object sender, RoutedEventArgs e)
+        {
+            if (ViewModel != null)
+            {
+                ViewModel.OnGuardadoExitoso -= ConfigurationViewModel_OnGuardadoExitoso;
+            }
+            Unloaded -= Configuration_Unloaded;
         }
 
         private void BtnGuardar_Click(object sender, RoutedEventArgs e)
         {
-            // Cambiamos el cursor a espera para dar feedback visual, igual que hacés en Orders
-            this.Cursor = System.Windows.Input.Cursors.Wait;
+            Cursor = Cursors.Wait;
 
             try
             {
-                // Como "EjecutarGuardado" es privado en tu ViewModel pero "GuardarCommand" es público,
-                // la forma correcta y limpia de ejecutarlo desde C# es llamando al Execute del comando:
-                if (_viewModel.GuardarCommand != null && _viewModel.GuardarCommand.CanExecute(null))
+                if (ViewModel?.GuardarCommand != null && ViewModel.GuardarCommand.CanExecute(null))
                 {
-                    _viewModel.GuardarCommand.Execute(null);
+                    ViewModel.GuardarCommand.Execute(null);
                 }
             }
             catch (Exception ex)
@@ -50,43 +50,31 @@ namespace GITPolyByFabi198.Views
             }
             finally
             {
-                // Restablecemos el cursor
-                this.Cursor = System.Windows.Input.Cursors.Arrow;
+                Cursor = Cursors.Arrow;
             }
         }
 
         private void BtnVolver_Click(object sender, RoutedEventArgs e)
         {
-            var mainWindow = Window.GetWindow(this) as MainWindow;
-
-            if (mainWindow != null)
-            {
-                mainWindow.VolverAlMenuPrincipal();
-            }
-        }
-
-        private void ResetearCamposManual()
-        {
-            // Podés acceder y modificar las propiedades que generó el CommunityToolkit [ObservableProperty]
-            _viewModel.UrlPlanilla = string.Empty;
-            _viewModel.SpreadSheetId = string.Empty;
+            NavegarAlMenuPrincipal();
         }
 
         private void FiltroTexto_TextChanged(object sender, TextChangedEventArgs e)
         {
-            _viewModel?.ActualizarSimulador();
+            ViewModel?.ActualizarSimulador();
         }
 
         private void ConfigurationViewModel_OnGuardadoExitoso()
         {
-            // Buscamos la ventana principal que tiene el "GridPrincipal"
-            var mainWindow = Window.GetWindow(this) as MainWindow; // Asegurate de que se llame MainWindow
-            if (mainWindow != null)
+            NavegarAlMenuPrincipal();
+        }
+
+        private void NavegarAlMenuPrincipal()
+        {
+            if (Window.GetWindow(this) is MainWindow mainWindow)
             {
-                // Ejecutamos el método que limpia la pantalla y vuelve a mostrar el inicio
                 mainWindow.VolverAlMenuPrincipal();
             }
         }
-
     }
 }

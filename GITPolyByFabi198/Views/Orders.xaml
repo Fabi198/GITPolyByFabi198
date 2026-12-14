@@ -5,7 +5,7 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         xmlns:wpf="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
         xmlns:converters="clr-namespace:GITPolyByFabi198.Converters"
-        xmlns:services="clr-namespace:GITPolyByFabi198.Services"
+        xmlns:services="clr-namespace:GITPolyByFabi198.Services.ConfigServices"
         mc:Ignorable="d"
         Background="{DynamicResource BgWindowBrush}"
         FontFamily="pack://application:,,,/Assets/Fonts/#Montserrat, Montserrat, Segoe UI"

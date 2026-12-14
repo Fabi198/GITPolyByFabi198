@@ -1,4 +1,5 @@
-﻿using GITPolyByFabi198.Moldes;
+﻿using GITPolyByFabi198.Interfaces;
+using GITPolyByFabi198.Moldes;
 using GITPolyByFabi198.Services;
 using GITPolyByFabi198.Views;
 using System;
@@ -11,14 +12,29 @@ namespace GITPolyByFabi198
 {
     public partial class MainWindow : Window
     {
-        private readonly AuthService _authService = AuthService.Instance;
+        private readonly IAuthService _authService;
+        private readonly IProfileService _profileService;
+
         public ObservableCollection<ProfileModel> Perfiles { get; set; }
 
         public MainWindow()
+    : this(App.Services.Auth, App.Services.Profile)
+        {
+        }
+
+        public MainWindow(IAuthService authService, IProfileService profileService)
         {
             InitializeComponent();
 
-            var perfilesGuardados = ProfileService.CargarPerfiles();
+            _authService = authService ?? throw new ArgumentNullException(nameof(authService));
+            _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
+
+            CargarPerfilesGuardados();
+        }
+
+        private void CargarPerfilesGuardados()
+        {
+            var perfilesGuardados = _profileService.CargarPerfiles();
             Perfiles = new ObservableCollection<ProfileModel>(perfilesGuardados);
             ItemsPerfiles.ItemsSource = Perfiles;
         }
@@ -27,21 +43,19 @@ namespace GITPolyByFabi198
         {
             if (perfilSeleccionado == null) return;
 
-            this.Cursor = Cursors.Wait;
+            Cursor = Cursors.Wait;
             try
             {
-                string usuario = perfilSeleccionado.Username;
-                string password = perfilSeleccionado.Password;
-
-                bool loginExitoso = await _authService.LoginAsync(usuario, password);
+                _authService.ResetSession();
+                bool loginExitoso = await _authService.LoginAsync(perfilSeleccionado.Username, perfilSeleccionado.Password);
 
                 if (loginExitoso)
                 {
                     App.PerfilActivo = perfilSeleccionado;
 
-                    Orders ventanaOrders = new Orders();
+                    var ventanaOrders = new Orders();
                     ventanaOrders.Show();
-                    this.Close();
+                    Close();
                 }
                 else
                 {
@@ -56,7 +70,7 @@ namespace GITPolyByFabi198
             }
             finally
             {
-                this.Cursor = Cursors.Arrow;
+                Cursor = Cursors.Arrow;
             }
         }
 
@@ -82,7 +96,7 @@ namespace GITPolyByFabi198
 
                 if (confirm == MessageBoxResult.Yes)
                 {
-                    ProfileService.EliminarPerfil(perfil);
+                    _profileService.EliminarPerfil(perfil);
                     Perfiles.Remove(perfil);
                 }
             }
@@ -90,29 +104,37 @@ namespace GITPolyByFabi198
 
         private void BtnAnadirPerfil_Click(object sender, RoutedEventArgs e)
         {
-            NewProfile ventanaNewProfile = new NewProfile();
+            var ventanaNewProfile = new NewProfile();
             ventanaNewProfile.Show();
-            this.Close();
+            Close();
         }
 
         public void BtnAjustesGlobal_Click(object sender, RoutedEventArgs e)
         {
-            this.Width = 980;
-            this.Height = 680;
+            Width = 980;
+            Height = 680;
+            CentrarVentanaEnPantalla();
 
             ContenedorPerfiles.Visibility = Visibility.Collapsed;
-            ContenedorVistas.Content = new GITPolyByFabi198.Views.Configuration();
+            ContenedorVistas.Content = new Configuration();
             ContenedorVistas.Visibility = Visibility.Visible;
         }
 
         public void VolverAlMenuPrincipal()
         {
-            this.Width = 800;
-            this.Height = 450;
+            Width = 800;
+            Height = 450;
+            CentrarVentanaEnPantalla();
 
             ContenedorVistas.Content = null;
             ContenedorVistas.Visibility = Visibility.Collapsed;
             ContenedorPerfiles.Visibility = Visibility.Visible;
+        }
+
+        private void CentrarVentanaEnPantalla()
+        {
+            Left = (SystemParameters.WorkArea.Width - Width) / 2 + SystemParameters.WorkArea.Left;
+            Top = (SystemParameters.WorkArea.Height - Height) / 2 + SystemParameters.WorkArea.Top;
         }
     }
 }

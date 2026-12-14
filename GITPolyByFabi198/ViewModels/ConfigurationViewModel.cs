@@ -1,7 +1,10 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using GITPolyByFabi198.Interfaces;
 using GITPolyByFabi198.Moldes;
-using GITPolyByFabi198.Services;
+using GITPolyByFabi198.Services.ConfigServices;
+using GITPolyByFabi198.Services.GoogleServices;
+using GITPolyByFabi198.Services.OrderServices;
 using System;
 using System.Collections.ObjectModel;
 using System.Drawing.Printing;
@@ -13,7 +16,9 @@ namespace GITPolyByFabi198.ViewModels
 {
     public partial class ConfigurationViewModel : ObservableObject
     {
-        private readonly ConfigurationService _configService;
+        private readonly IConfigurationService _configService;
+        private readonly ICategoryClassifier _categoryClassifier;
+        private readonly IThemeService _themeService;
 
         [ObservableProperty]
         private string urlPlanilla = string.Empty;
@@ -57,12 +62,23 @@ namespace GITPolyByFabi198.ViewModels
         public ICommand RestaurarFiltrosCommand { get; }
 
         public ConfigurationViewModel()
+            : this(new ConfigurationService(), new CategoryClassifier(), ThemeService.Instance)
         {
-            _configService = new ConfigurationService();
+        }
+
+        public ConfigurationViewModel(
+            IConfigurationService configService,
+            ICategoryClassifier categoryClassifier,
+            IThemeService themeService)
+        {
+            _configService = configService ?? throw new ArgumentNullException(nameof(configService));
+            _categoryClassifier = categoryClassifier ?? throw new ArgumentNullException(nameof(categoryClassifier));
+            _themeService = themeService ?? throw new ArgumentNullException(nameof(themeService));
+
             var configActual = _configService.CargarConfiguracion();
 
-            urlPlanilla = configActual.UrlPlanilla;
-            spreadSheetId = configActual.SpreadSheetId;
+            UrlPlanilla = configActual.UrlPlanilla;
+            SpreadSheetId = configActual.SpreadSheetId;
             CargarImpresorasDelSistema();
             ImpresoraSeleccionada = configActual.ImpresoraEtiquetas;
 
@@ -96,31 +112,7 @@ namespace GITPolyByFabi198.ViewModels
 
         partial void OnUrlPlanillaChanged(string value)
         {
-            if (string.IsNullOrWhiteSpace(value))
-            {
-                SpreadSheetId = string.Empty;
-                return;
-            }
-
-            if (value.Contains("/d/"))
-            {
-                try
-                {
-                    int inicio = value.IndexOf("/d/") + 3;
-                    int fin = value.IndexOf("/", inicio);
-                    if (fin == -1) fin = value.Length;
-
-                    SpreadSheetId = value.Substring(inicio, fin - inicio);
-                }
-                catch
-                {
-                    SpreadSheetId = "URL Inválida o Malformada";
-                }
-            }
-            else
-            {
-                SpreadSheetId = value.Trim();
-            }
+            SpreadSheetId = GoogleSheetUrlParser.ExtraerSpreadSheetId(value);
         }
 
         partial void OnTextoPruebaArticuloChanged(string value)
@@ -136,9 +128,9 @@ namespace GITPolyByFabi198.ViewModels
                 return;
             }
 
-            string clave = _configService.ClasificarDescripcion(TextoPruebaArticulo, ReglasCategorias.ToList());
+            string clave = _categoryClassifier.ClasificarDescripcion(TextoPruebaArticulo, ReglasCategorias);
             var reglaEncontrada = ReglasCategorias.FirstOrDefault(r => r.Clave == clave);
-            string nombreMostrar = reglaEncontrada != null ? reglaEncontrada.NombreMostrar : "Miscelaneous";
+            string nombreMostrar = reglaEncontrada != null ? reglaEncontrada.NombreMostrar : CategoryClassifier.CategoriaPorDefecto;
 
             ResultadoPruebaCategoria = $"→ Caería en: {nombreMostrar}";
         }
@@ -263,13 +255,13 @@ namespace GITPolyByFabi198.ViewModels
             {
                 var nuevaConfig = new ConfigurationModel
                 {
-                    UrlPlanilla = this.urlPlanilla?.Trim(),
-                    SpreadSheetId = this.SpreadSheetId?.Trim(),
-                    ImpresoraEtiquetas = this.ImpresoraSeleccionada,
-                    EsModoOscuro = ThemeService.Instance.EsModoOscuro,
-                    EnviaUsuario = this.EnviaUsuario?.Trim(),
-                    EnviaContrasena = this.EnviaContrasena,
-                    EnviaToken = this.EnviaToken?.Trim()
+                    UrlPlanilla = UrlPlanilla?.Trim(),
+                    SpreadSheetId = SpreadSheetId?.Trim(),
+                    ImpresoraEtiquetas = ImpresoraSeleccionada,
+                    EsModoOscuro = _themeService.EsModoOscuro,
+                    EnviaUsuario = EnviaUsuario?.Trim(),
+                    EnviaContrasena = EnviaContrasena,
+                    EnviaToken = EnviaToken?.Trim()
                 };
 
                 _configService.GuardarConfiguracion(nuevaConfig);
@@ -277,7 +269,7 @@ namespace GITPolyByFabi198.ViewModels
                 RecalcularNumerosPrioridad();
                 _configService.GuardarReglasCategorias(ReglasCategorias.ToList());
 
-                SpreadSheetId = _configService.CargarConfiguracion().SpreadSheetId;
+                SpreadSheetId = nuevaConfig.SpreadSheetId;
 
                 MessageBox.Show("¡Ajustes y filtros guardados con éxito!",
                                 "Configuración", MessageBoxButton.OK, MessageBoxImage.Information);

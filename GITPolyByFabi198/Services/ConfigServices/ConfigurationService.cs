@@ -1,16 +1,13 @@
-﻿using GITPolyByFabi198.Moldes;
+﻿using GITPolyByFabi198.Interfaces;
+using GITPolyByFabi198.Moldes;
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using System.IO;
-using System.Linq;
-using System.Text;
 using System.Text.Json;
-using System.Text.RegularExpressions;
 
-namespace GITPolyByFabi198.Services
+namespace GITPolyByFabi198.Services.ConfigServices
 {
-    public class ConfigurationService
+    public class ConfigurationService : IConfigurationService
     {
         private static readonly string CarpetaApp = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -18,6 +15,8 @@ namespace GITPolyByFabi198.Services
 
         private static readonly string RutaArchivo = Path.Combine(CarpetaApp, "config.json");
         private static readonly string RutaCategorias = Path.Combine(CarpetaApp, "categorias_config.json");
+
+        private static readonly JsonSerializerOptions OpcionesJsonIndentado = new() { WriteIndented = true };
 
         public ConfigurationModel CargarConfiguracion()
         {
@@ -40,9 +39,7 @@ namespace GITPolyByFabi198.Services
         {
             try
             {
-                if (!Directory.Exists(CarpetaApp))
-                    Directory.CreateDirectory(CarpetaApp);
-
+                AsegurarCarpetaApp();
                 string json = JsonSerializer.Serialize(config);
                 File.WriteAllText(RutaArchivo, json);
             }
@@ -77,12 +74,15 @@ namespace GITPolyByFabi198.Services
 
         public void GuardarReglasCategorias(List<CategoriaRegla> reglas)
         {
+            AsegurarCarpetaApp();
+            string json = JsonSerializer.Serialize(reglas, OpcionesJsonIndentado);
+            File.WriteAllText(RutaCategorias, json);
+        }
+
+        private static void AsegurarCarpetaApp()
+        {
             if (!Directory.Exists(CarpetaApp))
                 Directory.CreateDirectory(CarpetaApp);
-
-            var opciones = new JsonSerializerOptions { WriteIndented = true };
-            string json = JsonSerializer.Serialize(reglas, opciones);
-            File.WriteAllText(RutaCategorias, json);
         }
 
         public List<CategoriaRegla> ObtenerReglasPorDefecto()
@@ -199,63 +199,5 @@ namespace GITPolyByFabi198.Services
                 }
             };
         }
-
-        public string ClasificarDescripcion(string descripcionOriginal, List<CategoriaRegla> reglas)
-        {
-            if (string.IsNullOrWhiteSpace(descripcionOriginal))
-                return "Miscelaneous";
-
-            string descLimpia = Regex.Replace(descripcionOriginal, @"\s*\[\d{2}/\d{2}\]\s*$", "").Trim();
-            string desc = NormalizarTexto(descLimpia);
-
-            foreach (var regla in reglas.OrderBy(r => r.Prioridad))
-            {
-                bool coincideInclusion = regla.Incluir.Any(palabra =>
-                {
-                    string p = NormalizarTexto(palabra);
-                    return !string.IsNullOrEmpty(p) && Regex.IsMatch(desc, $@"\b{Regex.Escape(p)}\b");
-                });
-
-                if (!coincideInclusion)
-                    continue;
-
-                bool tieneExclusion = regla.Excluir.Any(exc =>
-                {
-                    string e = NormalizarTexto(exc);
-                    return !string.IsNullOrEmpty(e) && desc.Contains(e);
-                });
-
-                if (tieneExclusion)
-                {
-                    bool salvada = regla.ExcepcionesExclusion.Any(excep =>
-                    {
-                        string s = NormalizarTexto(excep);
-                        return !string.IsNullOrEmpty(s) && desc.Contains(s);
-                    });
-
-                    if (!salvada)
-                        continue;
-                }
-
-                return regla.Clave;
-            }
-
-            return "Miscelaneous";
-        }
-
-        private static string NormalizarTexto(string texto)
-        {
-            if (string.IsNullOrWhiteSpace(texto)) return "";
-            string formD = texto.ToLowerInvariant().Normalize(NormalizationForm.FormD);
-            var sb = new StringBuilder();
-            foreach (char c in formD)
-            {
-                if (CharUnicodeInfo.GetUnicodeCategory(c) != UnicodeCategory.NonSpacingMark)
-                    sb.Append(c);
-            }
-            return sb.ToString().Normalize(NormalizationForm.FormC).Trim();
-        }
-
-
     }
 }

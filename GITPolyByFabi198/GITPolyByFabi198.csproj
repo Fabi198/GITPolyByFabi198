@@ -1,13 +1,13 @@
 ﻿<Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>WinExe</OutputType>
-    <TargetFramework>net8.0-windows</TargetFramework>
-    <Nullable>enable</Nullable>
-    <ImplicitUsings>enable</ImplicitUsings>
-    <UseWPF>true</UseWPF>
-    <ApplicationIcon>Assets\logo_main.ico</ApplicationIcon>
-  </PropertyGroup>
+	<PropertyGroup>
+		<OutputType>WinExe</OutputType>
+		<TargetFramework>net8.0-windows</TargetFramework>
+		<Nullable>enable</Nullable>
+		<ImplicitUsings>enable</ImplicitUsings>
+		<UseWPF>true</UseWPF>
+		<ApplicationIcon>Assets\logo_main.ico</ApplicationIcon>
+	</PropertyGroup>
 
 	<ItemGroup>
 		<Resource Include="Assets\beta_tester.png" />
@@ -35,29 +35,24 @@
 		<Resource Include="Assets\logo_main.ico" />
 	</ItemGroup>
 
-  <ItemGroup>
-    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
-    <PackageReference Include="Google.Apis.Sheets.v4" Version="1.74.0.4061" />
-    <PackageReference Include="HtmlAgilityPack" Version="1.12.4" />
-    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3967.48" />
-    <PackageReference Include="PdfiumViewer.Updated" Version="2.14.5" />
-    <PackageReference Include="PDFsharp" Version="6.2.4" />
-    <PackageReference Include="System.Drawing.Common" Version="10.0.8" />
-    <PackageReference Include="System.Text.Json" Version="10.0.8" />
-    <PackageReference Include="ZXing.Net" Version="0.16.11" />
-    <PackageReference Include="ZXing.Net.Bindings.Windows.Compatibility" Version="0.16.14" />
-  </ItemGroup>
+	<ItemGroup>
+		<PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+		<PackageReference Include="Google.Apis.Sheets.v4" Version="1.79.0.4353" />
+		<PackageReference Include="HtmlAgilityPack" Version="1.13.1" />
+		<PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" />
+		<PackageReference Include="PdfiumViewer.Updated" Version="2.14.5" />
+		<PackageReference Include="PDFsharp" Version="6.5.1" />
+		<PackageReference Include="System.Drawing.Common" Version="8.0.11" />
+		<PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
+		<PackageReference Include="System.Text.Json" Version="11.0.1" />
+		<PackageReference Include="ZXing.Net" Version="0.16.11" />
+		<PackageReference Include="ZXing.Net.Bindings.Windows.Compatibility" Version="0.16.12" />
+	</ItemGroup>
 
-  <ItemGroup>
-    <Resource Include="Assets\beta_tester.png" />
-    <Resource Include="Assets\gabo_enojado.png" />
-    <Resource Include="Assets\logo_main.ico" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <None Update="gitpolybyfabi198-a118ca377a08.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-    </None>
-  </ItemGroup>
+	<ItemGroup>
+		<None Update="gitpolybyfabi198-a118ca377a08.json">
+			<CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+		</None>
+	</ItemGroup>
 
 </Project>

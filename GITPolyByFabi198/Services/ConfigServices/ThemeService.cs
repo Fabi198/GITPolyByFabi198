@@ -1,17 +1,20 @@
-﻿using System;
+﻿using GITPolyByFabi198.Interfaces;
+using System;
 using System.ComponentModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Windows;
 
-namespace GITPolyByFabi198.Services
+namespace GITPolyByFabi198.Services.ConfigServices
 {
-    public class ThemeService : INotifyPropertyChanged
+    public class ThemeService : IThemeService
     {
-        private static readonly Lazy<ThemeService> _instance = new Lazy<ThemeService>(() => new ThemeService());
+        private static readonly Lazy<ThemeService> _instance = new(() => new ThemeService(new ConfigurationService()));
         public static ThemeService Instance => _instance.Value;
 
+        private readonly IConfigurationService _configService;
         private bool _esModoOscuro;
+
         public bool EsModoOscuro
         {
             get => _esModoOscuro;
@@ -30,18 +33,20 @@ namespace GITPolyByFabi198.Services
 
         public event Action<bool> TemaCambiado;
 
-        private ThemeService() { }
+        public ThemeService(IConfigurationService configService)
+        {
+            _configService = configService ?? throw new ArgumentNullException(nameof(configService));
+        }
 
         public void InicializarDesdeConfig()
         {
-            var configService = new ConfigurationService();
-            var config = configService.CargarConfiguracion();
+            var config = _configService.CargarConfiguracion();
             _esModoOscuro = config.EsModoOscuro;
             AplicarDiccionario(_esModoOscuro);
             OnPropertyChanged(nameof(EsModoOscuro));
         }
 
-        private void AplicarDiccionario(bool oscuro)
+        private static void AplicarDiccionario(bool oscuro)
         {
             if (Application.Current == null) return;
 
@@ -70,10 +75,9 @@ namespace GITPolyByFabi198.Services
         {
             try
             {
-                var configService = new ConfigurationService();
-                var config = configService.CargarConfiguracion();
+                var config = _configService.CargarConfiguracion();
                 config.EsModoOscuro = oscuro;
-                configService.GuardarConfiguracion(config);
+                _configService.GuardarConfiguracion(config);
             }
             catch (Exception ex)
             {

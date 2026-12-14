@@ -1,8 +1,12 @@
-﻿using GITPolyByFabi198.Moldes;
-using GITPolyByFabi198.Services;
+﻿using GITPolyByFabi198.Interfaces;
+using GITPolyByFabi198.Moldes;
+using GITPolyByFabi198.Services.OrderServices;
 using GITPolyByFabi198.ViewModels;
+using Microsoft.Web.WebView2.Core;
+using Microsoft.Web.WebView2.Wpf;
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
@@ -17,60 +21,65 @@ namespace GITPolyByFabi198.Views
 {
     public partial class Orders : Window
     {
-        private OrdersViewModel _viewModel => (OrdersViewModel)this.DataContext;
-        private readonly WebViewService _webViewService = WebViewService.Instance;
-        private readonly LabelService _labelService = new LabelService();
-        private readonly StockService _stockService = new StockService();
-        private string _urlDescargaEtiqueta = string.Empty;
-        private string _urlOrdenOriginal = "";
-        private bool _webViewInicializado = false;
+        private OrdersViewModel ViewModel => (OrdersViewModel)DataContext;
 
-        // Estado del Modal de 4 Solapas (Historial / Stock según Historial / Venta Alta / Stock Principal)
-        private bool _webHistorialInicializado = false;
-        private bool _webStockInicializado = false;
-        private bool _webVentaAltaInicializado = false;
+        private readonly IWebViewService _webViewService;
+        private readonly ILabelService _labelService;
+        private readonly IStockService _stockService;
+        private readonly IAuthService _authService;
+        private readonly IThemeService _themeService;
 
         private const string UrlHistorialGit = "https://git.gestionresellers.com.ar/modulos/history/index";
         private const string UrlSalesOrdersAddGit = "https://git.gestionresellers.com.ar/modulos/sales_orders/add/";
 
+        private bool _webViewInicializado;
+        private bool _webHistorialInicializado;
+        private bool _webStockInicializado;
+        private bool _webVentaAltaInicializado;
+
         private string _ultimoArticuloIdHistorial = "";
         private string _articuloIdPendienteStock = "";
-
         private string _idOrdenMain = "";
-        private string _nombreEtiMain = "";
-        private string _nombrePestanaFlex = "";
-        private bool _ordenCargada = false;
-        private bool _cerrandoListaDeEmpaque = false;
+        private bool _ordenCargada;
+        private bool _cerrandoListaDeEmpaque;
+        private bool _sincronizandoSeleccion;
 
         public Orders()
+    : this(
+        App.Services.CreateOrdersViewModel(),
+        App.Services.WebView,
+        App.Services.Label,
+        App.Services.Stock,
+        App.Services.Auth,
+        App.Services.Theme)
+        {
+        }
+
+        internal Orders(
+            OrdersViewModel viewModel,
+            IWebViewService webViewService,
+            ILabelService labelService,
+            IStockService stockService,
+            IAuthService authService,
+            IThemeService themeService)
         {
             InitializeComponent();
 
-            this.DataContext = new OrdersViewModel();
+            DataContext = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+            _webViewService = webViewService ?? throw new ArgumentNullException(nameof(webViewService));
+            _labelService = labelService ?? throw new ArgumentNullException(nameof(labelService));
+            _stockService = stockService ?? throw new ArgumentNullException(nameof(stockService));
+            _authService = authService ?? throw new ArgumentNullException(nameof(authService));
+            _themeService = themeService ?? throw new ArgumentNullException(nameof(themeService));
 
-            this.Loaded += Orders_Loaded;
-            this.Closing += Window_Closing;
-            this.KeyDown += Window_GlobalKeyDown;
+            Loaded += Orders_Loaded;
+            Closing += Window_Closing;
+            KeyDown += Window_GlobalKeyDown;
         }
 
-        private ListBox[] ObtenerListasCategorias()
-        {
-            var listas = new List<ListBox>();
-            if (ItemsCategorias == null) return listas.ToArray();
-
-            for (int i = 0; i < ItemsCategorias.Items.Count; i++)
-            {
-                var contenedor = ItemsCategorias.ItemContainerGenerator.ContainerFromIndex(i);
-                if (contenedor != null)
-                {
-                    var lb = EncontrarChildVisual<ListBox>(contenedor);
-                    if (lb != null)
-                        listas.Add(lb);
-                }
-            }
-
-            return listas.ToArray();
-        }
+        // =========================================================================
+        // CICLO DE VIDA Y TEMA
+        // =========================================================================
 
         private void OnTemaCambiado(bool esOscuro)
         {
@@ -78,15 +87,13 @@ namespace GITPolyByFabi198.Views
             LstCerradas?.Items.Refresh();
 
             foreach (var lb in ObtenerListasCategorias())
-            {
                 lb?.Items.Refresh();
-            }
         }
 
-        private void Window_Closing(object sender, System.ComponentModel.CancelEventArgs e)
+        private void Window_Closing(object sender, CancelEventArgs e)
         {
-            ThemeService.Instance.TemaCambiado -= OnTemaCambiado;
-            _viewModel.DetenerMonitoreoFlex();
+            _themeService.TemaCambiado -= OnTemaCambiado;
+            ViewModel.DetenerMonitoreoFlex();
         }
 
         private void MostrarOverlayAccion(string mensaje)
@@ -95,18 +102,13 @@ namespace GITPolyByFabi198.Views
             PopupAccionEnCurso.IsOpen = true;
         }
 
-        private void OcultarOverlayAccion()
-        {
-            PopupAccionEnCurso.IsOpen = false;
-        }
+        private void OcultarOverlayAccion() => PopupAccionEnCurso.IsOpen = false;
 
-        // Evita el crash de WPF al colapsar un Expander que tenía un ítem seleccionado/enfocado
         private void ExpCerradas_Collapsed(object sender, RoutedEventArgs e)
         {
             try
             {
-                if (LstCerradas != null)
-                    LstCerradas.SelectedItem = null;
+                if (LstCerradas != null) LstCerradas.SelectedItem = null;
                 Keyboard.ClearFocus();
             }
             catch { }
@@ -116,16 +118,19 @@ namespace GITPolyByFabi198.Views
         {
             try
             {
-                if (LstAbiertas != null)
-                    LstAbiertas.SelectedItem = null;
+                if (LstAbiertas != null) LstAbiertas.SelectedItem = null;
                 Keyboard.ClearFocus();
             }
             catch { }
         }
 
-        private void InyectarCookieSessionId(Microsoft.Web.WebView2.Wpf.WebView2 webView)
+        // =========================================================================
+        // INICIALIZACIÓN Y NAVEGACIÓN DE WEBVIEW2 PRINCIPAL
+        // =========================================================================
+
+        private void InyectarCookieSessionId(WebView2 webView)
         {
-            var cookiesGIT = AuthService.Instance.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
+            var cookiesGIT = _authService.GetCookieContainer().GetCookies(new Uri("https://git.gestionresellers.com.ar"));
             string sessionIdValue = cookiesGIT["session_id"]?.Value;
 
             if (!string.IsNullOrEmpty(sessionIdValue))
@@ -138,32 +143,30 @@ namespace GITPolyByFabi198.Views
 
         private async void Orders_Loaded(object sender, RoutedEventArgs e)
         {
-            ThemeService.Instance.TemaCambiado += OnTemaCambiado;
-            _viewModel.IniciarMonitoreoFlex();
+            _themeService.TemaCambiado += OnTemaCambiado;
+            ViewModel.IniciarMonitoreoFlex();
 
             try
             {
                 await WebPreview.EnsureCoreWebView2Async(null);
-
-                // Desactivamos los carteles nativos en pantalla para que ScriptDialogOpening los acepte en silencio
                 WebPreview.CoreWebView2.Settings.AreDefaultScriptDialogsEnabled = false;
                 WebPreview.CoreWebView2.ScriptDialogOpening += CoreWebView2_ScriptDialogOpening;
 
                 InyectarCookieSessionId(WebPreview);
-
                 _webViewInicializado = true;
             }
             catch (Exception ex)
             {
                 MessageBox.Show($"Error al inicializar el entorno de navegación: {ex.Message}");
+                return;
             }
 
             WebPreview.SourceChanged += async (s, args) =>
             {
                 string urlActual = WebPreview.Source?.ToString() ?? "";
-                string urlObjetivoAJAX = _viewModel.DetallesActuales?.UrlAjaxCompleta ?? "";
+                string urlObjetivoAJAX = ViewModel.DetallesActuales?.UrlAjaxCompleta ?? "";
 
-                if (WebViewService.Instance.EvaluarCambioOrigen(urlActual, urlObjetivoAJAX, out string scriptLogin))
+                if (_webViewService.EvaluarCambioOrigen(urlActual, urlObjetivoAJAX, out string scriptLogin))
                 {
                     await WebPreview.CoreWebView2.ExecuteScriptAsync(scriptLogin);
                 }
@@ -174,14 +177,13 @@ namespace GITPolyByFabi198.Views
                 if (!args.IsSuccess)
                 {
                     OcultarOverlayAccion();
-                    this.Cursor = Cursors.Arrow;
+                    Cursor = Cursors.Arrow;
                     return;
                 }
 
-                string urlActual = WebPreview.Source.ToString();
-                string idOrdenActual = _viewModel.DetallesActuales?.Id ?? "";
-
-                var resultado = WebViewService.Instance.EvaluarCargaCompleta(urlActual, idOrdenActual);
+                string urlActual = WebPreview.Source?.ToString() ?? "";
+                string idOrdenActual = ViewModel.DetallesActuales?.Id ?? "";
+                var resultado = _webViewService.EvaluarCargaCompleta(urlActual, idOrdenActual);
 
                 if (!string.IsNullOrEmpty(resultado.UrlParaRedirigirForzado))
                 {
@@ -189,15 +191,13 @@ namespace GITPolyByFabi198.Views
                     return;
                 }
 
-                // Si venimos de apretar Ctrl+S (cerrar lista de empaque) o el servicio detectó CheckOut,
-                // ocultamos el overlay y cerramos la orden automáticamente al terminar de recargar
                 if (_cerrandoListaDeEmpaque || resultado.EsCheckOut)
                 {
                     _cerrandoListaDeEmpaque = false;
                     OcultarOverlayAccion();
                     string idACerrar = !string.IsNullOrEmpty(resultado.IdOrdenAIdCerrar) ? resultado.IdOrdenAIdCerrar : _idOrdenMain;
 
-                    if (!string.IsNullOrEmpty(idACerrar) && _viewModel.CerrarOrdenLocal(idACerrar))
+                    if (!string.IsNullOrEmpty(idACerrar) && ViewModel.CerrarOrdenLocal(idACerrar))
                     {
                         _ordenCargada = false;
                         System.Diagnostics.Debug.WriteLine($"[AUTO-CIERRE] Orden {idACerrar} cerrada automáticamente tras recargar.");
@@ -212,22 +212,98 @@ namespace GITPolyByFabi198.Views
                 }
 
                 OcultarOverlayAccion();
-                this.Cursor = Cursors.Arrow;
-                System.Diagnostics.Debug.WriteLine($"[HOTKEY] Orden {idOrdenActual} lista para ser impresa.");
+                Cursor = Cursors.Arrow;
             };
         }
 
-        private void CoreWebView2_ScriptDialogOpening(object sender, Microsoft.Web.WebView2.Core.CoreWebView2ScriptDialogOpeningEventArgs e)
+        private void CoreWebView2_ScriptDialogOpening(object sender, CoreWebView2ScriptDialogOpeningEventArgs e)
         {
-            if (e.Kind == Microsoft.Web.WebView2.Core.CoreWebView2ScriptDialogKind.Confirm)
+            if (e.Kind == CoreWebView2ScriptDialogKind.Confirm)
             {
                 e.Accept();
-                System.Diagnostics.Debug.WriteLine("[WebView2] Diálogo 'confirm' interceptado y aceptado automáticamente.");
             }
         }
 
         // =========================================================================
-        // MODAL DE 4 SOLAPAS (HISTORIAL / STOCK SEGÚN HISTORIAL / ORDEN VENTA ALTA / STOCK PRINCIPAL)
+        // GESTIÓN CENTRALIZADA DE MODALES OVERLAY
+        // =========================================================================
+
+        private void MostrarModalOverlay(UIElement modalOverlay)
+        {
+            WebPreview.Visibility = Visibility.Collapsed;
+            modalOverlay.Visibility = Visibility.Visible;
+        }
+
+        private void OcultarModalOverlay(UIElement modalOverlay)
+        {
+            modalOverlay.Visibility = Visibility.Collapsed;
+            WebPreview.Visibility = Visibility.Visible;
+        }
+
+        // --- Modal Ayuda ---
+        private void BtnAyuda_Click(object sender, RoutedEventArgs e) => MostrarModalOverlay(ModalAyudaOverlay);
+        private void CerrarModalAyuda() => OcultarModalOverlay(ModalAyudaOverlay);
+        private void BtnCerrarModalAyuda_Click(object sender, RoutedEventArgs e) => CerrarModalAyuda();
+        private void ModalAyudaOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => CerrarModalAyuda();
+        private void ModalAyudaCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+        // --- Modal Búsqueda Semanal (7d) ---
+        private void TxtBuscarSemanal_KeyDown(object sender, KeyEventArgs e)
+        {
+            if (e.Key == Key.Enter)
+            {
+                EjecutarBusquedaSemanal();
+                e.Handled = true;
+            }
+        }
+
+        private void BtnBuscarSemanal_Click(object sender, RoutedEventArgs e) => EjecutarBusquedaSemanal();
+
+        private void EjecutarBusquedaSemanal()
+        {
+            string criterio = TxtBuscarSemanal.Text?.Trim();
+            if (string.IsNullOrWhiteSpace(criterio))
+            {
+                MessageBox.Show("Ingresá parte o el total del ID de orden, etiqueta o descripción.",
+                                "Buscar en Historial Semanal", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            var resultados = ViewModel.BuscarEnHistorialSemanal(criterio);
+            if (resultados == null || resultados.Count == 0)
+            {
+                MessageBox.Show($"No se encontró ninguna orden cerrada en los últimos 7 días que coincida con: '{criterio}'.",
+                                "Sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+
+            MostrarModalResultadosBusqueda(resultados, $"{resultados.Count} coincidencia(s) en últimos 7 días para \"{criterio}\":");
+        }
+
+        private void MostrarModalResultadosBusqueda(IEnumerable<OrdenModel> resultados, string subtitulo)
+        {
+            LstResultadosSemanal.ItemsSource = resultados;
+            TxtSubtituloBusquedaSemanal.Text = subtitulo;
+            TxtCopiadoSemanalFeedback.Text = "";
+            MostrarModalOverlay(ModalBusquedaSemanalOverlay);
+        }
+
+        private void BtnCopiarIdSemanal_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is Button btn && btn.Tag is string id && !string.IsNullOrWhiteSpace(id))
+            {
+                Clipboard.SetText(id);
+                TxtCopiadoSemanalFeedback.Text = $"✓ ID {id} copiado al portapapeles";
+            }
+        }
+
+        private void CerrarModalBusquedaSemanal() => OcultarModalOverlay(ModalBusquedaSemanalOverlay);
+        private void BtnCerrarModalBusquedaSemanal_Click(object sender, RoutedEventArgs e) => CerrarModalBusquedaSemanal();
+        private void ModalBusquedaSemanalOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => CerrarModalBusquedaSemanal();
+        private void ModalBusquedaSemanalCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
+
+        // =========================================================================
+        // MODAL DE 4 SOLAPAS (HISTORIAL / STOCK SEGÚN HISTORIAL / VENTA ALTA / STOCK PRINCIPAL)
         // =========================================================================
 
         private void SeleccionarSolapaModal(int indice)
@@ -264,21 +340,18 @@ namespace GITPolyByFabi198.Views
             ActualizarEstiloBotonSolapa(BtnTabModalStockPrincipal, TxtTabModalStockPrincipal, indice == 3, brushActivo, brushInactivo, textActivo, textInactivo);
         }
 
-        private void ActualizarEstiloBotonSolapa(Button btn, TextBlock txt, bool activa, Brush bgActiva, Brush bgInactiva, Brush fgActiva, Brush fgInactiva)
+        private static void ActualizarEstiloBotonSolapa(Button btn, TextBlock txt, bool activa, Brush bgActiva, Brush bgInactiva, Brush fgActiva, Brush fgInactiva)
         {
             btn.ApplyTemplate();
             if (btn.Template.FindName("TabPath", btn) is Path path)
-            {
                 path.Fill = activa ? bgActiva : bgInactiva;
-            }
+
             txt.Foreground = activa ? fgActiva : fgInactiva;
         }
 
         private async void BtnHistorial_Click(object sender, RoutedEventArgs e)
         {
-            WebPreview.Visibility = Visibility.Collapsed;
-            ModalHistorialOverlay.Visibility = Visibility.Visible;
-
+            MostrarModalOverlay(ModalHistorialOverlay);
             await AbrirSolapaHistorialAsync();
         }
 
@@ -298,9 +371,7 @@ namespace GITPolyByFabi198.Views
                         if (!args.IsSuccess) return;
 
                         if (PanelWebHistorial.Visibility == Visibility.Visible)
-                        {
                             WebHistorial.Focus();
-                        }
 
                         string rawJson = await WebHistorial.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.ScriptHistorialYExtraerArticuloId);
                         string articuloId = JsonSerializer.Deserialize<string>(rawJson) ?? "";
@@ -316,7 +387,6 @@ namespace GITPolyByFabi198.Views
 
                             BadgeArticuloDetectado.Visibility = Visibility.Visible;
                             TxtArticuloDetectado.Text = $"Artículo ID: {articuloId}";
-
                             TxtStockPrincipalId.Text = articuloId;
 
                             await PrepararYConsultarStockAsync(articuloId);
@@ -434,83 +504,6 @@ namespace GITPolyByFabi198.Views
             }
         }
 
-        private void TxtBuscarSemanal_KeyDown(object sender, KeyEventArgs e)
-        {
-            if (e.Key == Key.Enter)
-            {
-                EjecutarBusquedaSemanal();
-                e.Handled = true;
-            }
-        }
-
-        private void BtnBuscarSemanal_Click(object sender, RoutedEventArgs e)
-        {
-            EjecutarBusquedaSemanal();
-        }
-
-        private void EjecutarBusquedaSemanal()
-        {
-            string criterio = TxtBuscarSemanal.Text?.Trim();
-            if (string.IsNullOrWhiteSpace(criterio))
-            {
-                MessageBox.Show("Ingresá parte o el total del ID de orden, etiqueta o descripción.",
-                                "Buscar en Historial Semanal", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            var resultados = _viewModel.BuscarEnHistorialSemanal(criterio);
-
-            if (resultados == null || resultados.Count == 0)
-            {
-                MessageBox.Show($"No se encontró ninguna orden cerrada en los últimos 7 días que coincida con: '{criterio}'.",
-                                "Sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-
-            MostrarModalResultadosBusqueda(resultados, $"{resultados.Count} coincidencia(s) en últimos 7 días para \"{criterio}\":");
-        }
-
-        private void MostrarModalResultadosBusqueda(IEnumerable<OrdenModel> resultados, string subtitulo)
-        {
-            LstResultadosSemanal.ItemsSource = resultados;
-            TxtSubtituloBusquedaSemanal.Text = subtitulo;
-            TxtCopiadoSemanalFeedback.Text = "";
-
-            WebPreview.Visibility = Visibility.Collapsed;
-            ModalBusquedaSemanalOverlay.Visibility = Visibility.Visible;
-        }
-
-        private void BtnCopiarIdSemanal_Click(object sender, RoutedEventArgs e)
-        {
-            if (sender is Button btn && btn.Tag is string id && !string.IsNullOrWhiteSpace(id))
-            {
-                Clipboard.SetText(id);
-                TxtCopiadoSemanalFeedback.Text = $"✓ ID {id} copiado al portapapeles";
-            }
-        }
-
-        private void CerrarModalBusquedaSemanal()
-        {
-            ModalBusquedaSemanalOverlay.Visibility = Visibility.Collapsed;
-            WebPreview.Visibility = Visibility.Visible;
-        }
-
-        private void BtnCerrarModalBusquedaSemanal_Click(object sender, RoutedEventArgs e)
-        {
-            CerrarModalBusquedaSemanal();
-        }
-
-        private void ModalBusquedaSemanalOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            CerrarModalBusquedaSemanal();
-        }
-
-        private void ModalBusquedaSemanalCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            // Evita que los clics dentro de la tarjeta cierren el overlay
-            e.Handled = true;
-        }
-
         private async void BtnBuscarStockPrincipal_Click(object sender, RoutedEventArgs e)
         {
             string idArticulo = TxtStockPrincipalId.Text.Trim();
@@ -533,7 +526,6 @@ namespace GITPolyByFabi198.Views
 
                 TxtTotalFisicosSinOrden.Text = res.FisicosSinOrden.ToString();
                 TxtTotalComprometidosEnOrdenes.Text = res.ComprometidosYEnOrdenes.ToString();
-
                 TxtStockPrincipalEstado.Text = res.NombreArticulo;
             }
             catch (Exception ex)
@@ -549,13 +541,11 @@ namespace GITPolyByFabi198.Views
 
         private async void CerrarModalHistorial()
         {
-            ModalHistorialOverlay.Visibility = Visibility.Collapsed;
             WebHistorial.Visibility = Visibility.Collapsed;
             WebStockOrden.Visibility = Visibility.Collapsed;
             WebOrdenVentaAlta.Visibility = Visibility.Collapsed;
             PanelStockPrincipal.Visibility = Visibility.Collapsed;
-
-            WebPreview.Visibility = Visibility.Visible;
+            OcultarModalOverlay(ModalHistorialOverlay);
 
             if (_webViewInicializado && WebPreview.CoreWebView2 != null && _ordenCargada)
             {
@@ -563,8 +553,8 @@ namespace GITPolyByFabi198.Views
                 WebPreview.Focus();
 
                 string urlActual = WebPreview.Source?.ToString() ?? "";
-                string idOrdenActual = _viewModel.DetallesActuales?.Id ?? "";
-                var resultado = WebViewService.Instance.EvaluarCargaCompleta(urlActual, idOrdenActual);
+                string idOrdenActual = ViewModel.DetallesActuales?.Id ?? "";
+                var resultado = _webViewService.EvaluarCargaCompleta(urlActual, idOrdenActual);
 
                 if (!string.IsNullOrEmpty(resultado.ScriptParaInyectar))
                 {
@@ -573,50 +563,49 @@ namespace GITPolyByFabi198.Views
             }
         }
 
-        private void BtnCerrarModalHistorial_Click(object sender, RoutedEventArgs e)
-        {
-            CerrarModalHistorial();
-        }
-
-        private void ModalHistorialOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            CerrarModalHistorial();
-        }
-
-        private void ModalHistorialCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            e.Handled = true;
-        }
+        private void BtnCerrarModalHistorial_Click(object sender, RoutedEventArgs e) => CerrarModalHistorial();
+        private void ModalHistorialOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => CerrarModalHistorial();
+        private void ModalHistorialCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e) => e.Handled = true;
 
         // =========================================================================
-        // EVENTOS DE DOBLE CLICK
+        // EVENTOS DE LISTAS Y NAVEGACIÓN POR CATEGORÍAS
         // =========================================================================
+
+        private ListBox[] ObtenerListasCategorias()
+        {
+            var listas = new List<ListBox>();
+            if (ItemsCategorias == null) return listas.ToArray();
+
+            for (int i = 0; i < ItemsCategorias.Items.Count; i++)
+            {
+                var contenedor = ItemsCategorias.ItemContainerGenerator.ContainerFromIndex(i);
+                if (contenedor != null)
+                {
+                    var lb = EncontrarChildVisual<ListBox>(contenedor);
+                    if (lb != null) listas.Add(lb);
+                }
+            }
+
+            return listas.ToArray();
+        }
 
         private void LstCerradas_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (LstCerradas.SelectedItem is OrdenModel ordenSeleccionada)
-            {
                 SearchForOrderFromDifferentAccess(ordenSeleccionada.Id);
-            }
         }
 
         private void LstAbiertas_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (LstAbiertas.SelectedItem is OrdenModel ordenSeleccionada)
-            {
                 SearchForOrderFromDifferentAccess(ordenSeleccionada.Id);
-            }
         }
 
         private void LstCategorias_MouseDoubleClick(object sender, MouseButtonEventArgs e)
         {
             if (sender is ListBox listBoxActivo && listBoxActivo.SelectedItem is OrdenModel ordenSeleccionada)
-            {
                 SearchForOrderFromDifferentAccess(ordenSeleccionada.Id);
-            }
         }
-
-        private bool _sincronizandoSeleccion = false;
 
         private void LstCategorias_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
@@ -630,9 +619,7 @@ namespace GITPolyByFabi198.Views
                     foreach (var lista in ObtenerListasCategorias())
                     {
                         if (lista != null && !ReferenceEquals(lista, listaActual))
-                        {
                             lista.SelectedItem = null;
-                        }
                     }
                 }
                 finally
@@ -648,7 +635,6 @@ namespace GITPolyByFabi198.Views
             if (sender is not ListBox listaActual) return;
 
             ListBox[] todasLasCategorias = ObtenerListasCategorias();
-
             int idxLista = Array.IndexOf(todasLasCategorias, listaActual);
             if (idxLista == -1) return;
 
@@ -686,27 +672,22 @@ namespace GITPolyByFabi198.Views
         }
 
         // =========================================================================
-        // EVENTOS DE CLICK Y NAVEGACIÓN DE ÓRDENES
+        // ACCIONES DE ÓRDENES E IMPRESIÓN DE ETIQUETAS
         // =========================================================================
 
-        private async void SearchOrderButton_Click(object sender, RoutedEventArgs e)
+        private void SearchOrderButton_Click(object sender, RoutedEventArgs e)
         {
-            this.Cursor = Cursors.Wait;
-            await Task.Delay(1000);
-            this.Cursor = Cursors.Arrow;
-
             string idOrden = OrderIdTextBox.Text.Trim();
-            _viewModel.IdTiendaSeleccionada = ObtenerIdTiendaSeleccionada();
+            ViewModel.IdTiendaSeleccionada = ObtenerIdTiendaSeleccionada();
             SearchForOrderFromDifferentAccess(idOrden);
         }
 
         private async void BtnEtiqueta_Click(object sender, RoutedEventArgs e)
         {
-            // FLUJO SHOPIFY (279) -> ENVIACOM EN SEGUNDO PLANO (sin abrir WebPreview)
-            if (_viewModel.EsTiendaShopify)
+            if (ViewModel.EsTiendaShopify)
             {
-                string idOrden = !string.IsNullOrWhiteSpace(_viewModel.DetallesActuales?.Id)
-                    ? _viewModel.DetallesActuales.Id
+                string idOrden = !string.IsNullOrWhiteSpace(ViewModel.DetallesActuales?.Id)
+                    ? ViewModel.DetallesActuales.Id
                     : _idOrdenMain;
 
                 if (string.IsNullOrWhiteSpace(idOrden))
@@ -715,58 +696,50 @@ namespace GITPolyByFabi198.Views
                     return;
                 }
 
-                this.Cursor = Cursors.Wait;
+                Cursor = Cursors.Wait;
                 MostrarOverlayAccion("Iniciando envío en Envia.com...");
 
                 try
                 {
-                    var (exito, rutaPdf, mensaje) = await _viewModel.ProcesarEtiquetaShopifyEnSegundoPlanoAsync(
+                    var (exito, rutaPdf, mensaje) = await ViewModel.ProcesarEtiquetaShopifyEnSegundoPlanoAsync(
                         idOrden,
-                        paso => Dispatcher.Invoke(() => MostrarOverlayAccion(paso))
-                    );
+                        paso => Dispatcher.Invoke(() => MostrarOverlayAccion(paso)));
 
                     if (!exito || string.IsNullOrWhiteSpace(rutaPdf))
                     {
-                        OcultarOverlayAccion();
                         MessageBox.Show(mensaje, "Envia.com", MessageBoxButton.OK, MessageBoxImage.Warning);
                         return;
                     }
 
                     MostrarOverlayAccion("Mandando etiqueta a la impresora...");
                     await _labelService.ImprimirPdfLocalAsync(rutaPdf);
-
-                    OcultarOverlayAccion();
                 }
                 catch (Exception ex)
                 {
-                    OcultarOverlayAccion();
                     MessageBox.Show($"Ocurrió un error al generar/imprimir la etiqueta de Envia.com: {ex.Message}", "Error", MessageBoxButton.OK, MessageBoxImage.Error);
                 }
                 finally
                 {
                     OcultarOverlayAccion();
-                    this.Cursor = Cursors.Arrow;
+                    Cursor = Cursors.Arrow;
                 }
 
                 return;
             }
 
-            // FLUJO MERCADOLIBRE / OCASA / FLEX (comportamiento actual)
-            var etiqueta = _viewModel.DetallesActuales?.Etiqueta;
-
+            var etiqueta = ViewModel.DetallesActuales?.Etiqueta;
             if (etiqueta != null && etiqueta.TieneEtiqueta)
             {
-                this.Cursor = Cursors.Wait;
+                Cursor = Cursors.Wait;
                 MostrarOverlayAccion("Descargando e imprimiendo etiqueta...");
                 try
                 {
                     await _labelService.DescargarEtiqueta(
                         etiqueta.UrlDescarga,
                         etiqueta.NumeroEtiqueta,
-                        _viewModel.IdTiendaSeleccionada,
-                        _nombrePestanaFlex,
-                        _viewModel.DetallesActuales.Id
-                    );
+                        ViewModel.IdTiendaSeleccionada,
+                        "",
+                        ViewModel.DetallesActuales.Id);
                 }
                 catch (Exception ex)
                 {
@@ -775,7 +748,7 @@ namespace GITPolyByFabi198.Views
                 finally
                 {
                     OcultarOverlayAccion();
-                    this.Cursor = Cursors.Arrow;
+                    Cursor = Cursors.Arrow;
                 }
             }
         }
@@ -785,69 +758,63 @@ namespace GITPolyByFabi198.Views
             if (string.IsNullOrEmpty(idOrden) || !_webViewInicializado) return;
 
             _cerrandoListaDeEmpaque = false;
-            this.Cursor = Cursors.Wait;
+            Cursor = Cursors.Wait;
             MostrarOverlayAccion($"Cargando orden {idOrden}...");
 
             try
             {
-                OrdenDetails resultado = await _viewModel.BuscarOrden(idOrden, _webViewInicializado);
+                OrdenDetails resultado = await ViewModel.BuscarOrden(idOrden, _webViewInicializado);
 
                 if (resultado != null)
                 {
                     _ordenCargada = true;
                     _idOrdenMain = resultado.Id;
-                    _urlOrdenOriginal = resultado.UrlAjaxCompleta;
-                    _viewModel.DetallesActuales = resultado;
-                    _viewModel.MostrarDetalles = true;
+                    ViewModel.DetallesActuales = resultado;
+                    ViewModel.MostrarDetalles = true;
 
                     if (WebPreview.CoreWebView2 != null && !string.IsNullOrEmpty(resultado.UrlAjaxCompleta))
                     {
-                        WebViewService.Instance.EstadoActual = FlujoWebView.ProcesandoDespachoAutomatico;
+                        _webViewService.EstadoActual = FlujoWebView.ProcesandoDespachoAutomatico;
                         WebPreview.CoreWebView2.Navigate(resultado.UrlAjaxCompleta);
                     }
                     else
                     {
                         OcultarOverlayAccion();
-                        this.Cursor = Cursors.Arrow;
+                        Cursor = Cursors.Arrow;
                     }
                 }
                 else
                 {
                     OcultarOverlayAccion();
-                    this.Cursor = Cursors.Arrow;
+                    Cursor = Cursors.Arrow;
                     MessageBox.Show("No se pudo procesar la orden o los servicios no están listos.");
                 }
             }
             catch (Exception ex)
             {
                 OcultarOverlayAccion();
-                this.Cursor = Cursors.Arrow;
+                Cursor = Cursors.Arrow;
                 MessageBox.Show($"Error al abrir la orden: {ex.Message}");
             }
         }
 
-        private async void ConfirmSelectionButton_Click(object sender, RoutedEventArgs e)
+        private void ConfirmSelectionButton_Click(object sender, RoutedEventArgs e)
         {
-            this.Cursor = Cursors.Wait;
-            await Task.Delay(2000);
-            this.Cursor = Cursors.Arrow;
-            _viewModel.IdTiendaSeleccionada = ObtenerIdTiendaSeleccionada();
-            _viewModel.BuscarOrdenesPorTienda();
+            ViewModel.IdTiendaSeleccionada = ObtenerIdTiendaSeleccionada();
+            ViewModel.BuscarOrdenesPorTienda();
         }
 
         private async void ConfirmSearchButton_Click(object sender, RoutedEventArgs e)
         {
-            _viewModel.MostrarVistaGeneral = true;
-
-            BuscarOrdenEnListaResult result = _viewModel.BuscarOrdenEnListas();
+            ViewModel.MostrarVistaGeneral = true;
+            BuscarOrdenEnListaResult result = ViewModel.BuscarOrdenEnListas();
 
             if (result == null || result.TodasLasCoincidencias == null || result.TodasLasCoincidencias.Count == 0)
                 return;
 
-            // Si hay múltiples coincidencias (por ID parcial o por etiqueta), las mostramos todas en el modal
             if (result.TodasLasCoincidencias.Count > 1)
             {
-                string criterio = (_viewModel.TxtSearchOrderOnList ?? "").Trim();
+                string criterio = (ViewModel.TxtSearchOrderOnList ?? "").Trim();
                 int cantAbiertas = result.CoincidenciasAbiertas.Count;
                 int cantCerradas = result.CoincidenciasCerradas.Count;
                 string subtitulo = $"{result.TodasLasCoincidencias.Count} coincidencia(s) para \"{criterio}\" ({cantAbiertas} abiertas, {cantCerradas} cerradas):";
@@ -856,50 +823,32 @@ namespace GITPolyByFabi198.Views
                 return;
             }
 
-            // Si hay exactamente 1 coincidencia, mantenemos el foco directo en la lista correspondiente
             if (result.OrdenEncontrada != null && !string.IsNullOrEmpty(result.OrdenEncontrada.Id))
             {
                 ListBox listaActiva = result.EsAbierta ? LstAbiertas : LstCerradas;
-
                 listaActiva.SelectedItem = result.OrdenEncontrada;
-
                 listaActiva.ScrollIntoView(result.OrdenEncontrada);
                 listaActiva.UpdateLayout();
 
                 await Dispatcher.InvokeAsync(() =>
                 {
                     var listBoxItem = (ListBoxItem)listaActiva.ItemContainerGenerator.ContainerFromItem(result.OrdenEncontrada);
-
                     if (listBoxItem != null)
-                    {
                         listBoxItem.Focus();
-                        System.Diagnostics.Debug.WriteLine($"[UI] Foco físico asignado con éxito a la orden: {result.OrdenEncontrada.Id}");
-                    }
                     else
-                    {
                         listaActiva.Focus();
-                        System.Diagnostics.Debug.WriteLine("[UI Warning] El contenedor visual falló, se dio foco general a la lista.");
-                    }
                 }, DispatcherPriority.Background);
             }
         }
 
-        private void BtnTest_Click(object sender, RoutedEventArgs e)
-        {
-            _viewModel.CerrarOrdenLocal(_idOrdenMain);
-        }
-
         // =========================================================================
-        // OTROS MÉTODOS Y HOTKEYS
+        // HELPERS VISUALES Y ATAJOS DE TECLADO
         // =========================================================================
 
         private string ObtenerIdTiendaSeleccionada()
         {
-            if (ComboTiendas.SelectedItem is ComboBoxItem selectedItem)
-            {
-                System.Diagnostics.Debug.WriteLine($"Tienda: {selectedItem.Name}");
+            if (ComboTiendas.SelectedItem is ComboBoxItem selectedItem && selectedItem.Tag != null)
                 return selectedItem.Tag.ToString();
-            }
 
             return "";
         }
@@ -909,9 +858,7 @@ namespace GITPolyByFabi198.Views
             if (Keyboard.Modifiers == ModifierKeys.Shift)
             {
                 e.Handled = true;
-
-                ListBox listBox = sender as ListBox;
-                if (listBox != null)
+                if (sender is ListBox listBox)
                 {
                     var scrollViewer = EncontrarChildVisual<ScrollViewer>(listBox);
                     if (scrollViewer != null)
@@ -934,10 +881,7 @@ namespace GITPolyByFabi198.Views
             if (!e.Handled)
             {
                 e.Handled = true;
-                var UIElemento = (UIElement)sender;
-                var padreElemento = VisualTreeHelper.GetParent(UIElemento) as UIElement;
-
-                if (padreElemento != null)
+                if (sender is UIElement uiElemento && VisualTreeHelper.GetParent(uiElemento) is UIElement padreElemento)
                 {
                     var eventoClonado = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
                     {
@@ -966,14 +910,10 @@ namespace GITPolyByFabi198.Views
 
         private void TextBox_PreviewMouseDown(object sender, MouseButtonEventArgs e)
         {
-            var textBox = sender as TextBox;
-            if (textBox != null)
+            if (sender is TextBox textBox && !textBox.IsKeyboardFocusWithin)
             {
-                if (!textBox.IsKeyboardFocusWithin)
-                {
-                    textBox.Focus();
-                    e.Handled = true;
-                }
+                textBox.Focus();
+                e.Handled = true;
             }
         }
 
@@ -1007,142 +947,86 @@ namespace GITPolyByFabi198.Views
         private void BtnLogout_Click(object sender, RoutedEventArgs e)
         {
             App.PerfilActivo = null;
+            _authService.ResetSession();
 
-            MainWindow mainWindow = new MainWindow();
+            var mainWindow = new MainWindow();
             mainWindow.Show();
-
-            Window.GetWindow(this)?.Close();
+            Close();
         }
 
-        private void BtnVistaGeneral_Click(object sender, RoutedEventArgs e)
-        {
-            _viewModel.MostrarVistaGeneral = true;
-        }
+        private void BtnVistaGeneral_Click(object sender, RoutedEventArgs e) => ViewModel.MostrarVistaGeneral = true;
 
         private void BtnVistaCategorias_Click(object sender, RoutedEventArgs e)
         {
-            if (_viewModel.CategoriasListas)
-            {
-                _viewModel.MostrarVistaGeneral = false;
-            }
+            if (ViewModel.CategoriasListas)
+                ViewModel.MostrarVistaGeneral = false;
         }
 
         private void BtnCopiar_Click(object sender, RoutedEventArgs e)
         {
-            if (sender is Button boton && boton.DataContext is OrdenModel orden)
+            if (sender is Button boton && boton.DataContext is OrdenModel orden && !string.IsNullOrEmpty(orden.Id))
             {
-                if (!string.IsNullOrEmpty(orden.Id))
-                {
-                    Clipboard.SetText(orden.Id);
-                    System.Diagnostics.Debug.WriteLine($"[CLIPBOARD] ID copiado: {orden.Id}");
-                }
+                Clipboard.SetText(orden.Id);
             }
         }
 
-        // =========================================================================
-        // MODAL DE AYUDA / GUÍA RÁPIDA
-        // =========================================================================
-
-        private void BtnAyuda_Click(object sender, RoutedEventArgs e)
+        private void BtnTest_Click(object sender, RoutedEventArgs e)
         {
-            WebPreview.Visibility = Visibility.Collapsed;
-            ModalAyudaOverlay.Visibility = Visibility.Visible;
-        }
-
-        private void CerrarModalAyuda()
-        {
-            ModalAyudaOverlay.Visibility = Visibility.Collapsed;
-            WebPreview.Visibility = Visibility.Visible;
-        }
-
-        private void BtnCerrarModalAyuda_Click(object sender, RoutedEventArgs e)
-        {
-            CerrarModalAyuda();
-        }
-
-        private void ModalAyudaOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            CerrarModalAyuda();
-        }
-
-        private void ModalAyudaCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
-        {
-            e.Handled = true;
+            ViewModel.CerrarOrdenLocal(_idOrdenMain);
         }
 
         private async void Window_GlobalKeyDown(object sender, KeyEventArgs e)
         {
-
-            if (e.Key == Key.Escape && ModalAyudaOverlay.Visibility == Visibility.Visible)
+            if (e.Key == Key.Escape)
             {
-                e.Handled = true;
-                CerrarModalAyuda();
-                return;
-            }
-
-            if (e.Key == Key.Escape && ModalBusquedaSemanalOverlay.Visibility == Visibility.Visible)
-            {
-                e.Handled = true;
-                CerrarModalBusquedaSemanal();
-                return;
-            }
-
-            // Cerrar modal de historial con Escape si está abierto
-            if (e.Key == Key.Escape && ModalHistorialOverlay.Visibility == Visibility.Visible)
-            {
-                e.Handled = true;
-                CerrarModalHistorial();
-                return;
-            }
-
-            // Validamos si se presionó la combinación CTRL + A
-            if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.A)
-            {
-                e.Handled = true;
-                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+A detectada.");
-
-                if (_ordenCargada || _viewModel.EsTiendaShopify)
+                if (ModalAyudaOverlay.Visibility == Visibility.Visible)
                 {
+                    e.Handled = true;
+                    CerrarModalAyuda();
+                    return;
+                }
+
+                if (ModalBusquedaSemanalOverlay.Visibility == Visibility.Visible)
+                {
+                    e.Handled = true;
+                    CerrarModalBusquedaSemanal();
+                    return;
+                }
+
+                if (ModalHistorialOverlay.Visibility == Visibility.Visible)
+                {
+                    e.Handled = true;
+                    CerrarModalHistorial();
+                    return;
+                }
+            }
+
+            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.A)
+            {
+                e.Handled = true;
+                if (_ordenCargada || ViewModel.EsTiendaShopify)
                     BtnEtiqueta_Click(this, new RoutedEventArgs());
-                }
-                else
-                {
-                    System.Diagnostics.Debug.WriteLine("[HOTKEY Warning] No se puede imprimir: la etiqueta u orden sigue cargando.");
-                }
             }
-
-            if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.S)
+            else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.S)
             {
                 e.Handled = true;
-                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+S detectada para cerrar lista de empaque.");
-
                 if (_webViewInicializado && WebPreview.CoreWebView2 != null)
                 {
                     MostrarOverlayAccion("Cerrando lista de empaque y orden...");
                     WebPreview.Focus();
                     string resultadoScript = await WebPreview.CoreWebView2.ExecuteScriptAsync(JSInjectionModel.scriptCerrarListaDeEmpaque);
-                    System.Diagnostics.Debug.WriteLine($"[JavaScript] Resultado del click: {resultadoScript}");
 
                     if (resultadoScript != null && resultadoScript.Contains("Click ejecutado"))
-                    {
                         _cerrandoListaDeEmpaque = true;
-                    }
                     else
-                    {
                         OcultarOverlayAccion();
-                    }
                 }
             }
-
-            if ((Keyboard.Modifiers == ModifierKeys.Control) && e.Key == Key.Z)
+            else if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z)
             {
                 e.Handled = true;
-                System.Diagnostics.Debug.WriteLine("[HOTKEY] Combinación Ctrl+Z detectada para cerrar orden.");
-
                 if (_webViewInicializado && WebPreview.CoreWebView2 != null)
-                {
-                    _viewModel.CerrarOrdenLocal(_idOrdenMain);
-                }
+                    ViewModel.CerrarOrdenLocal(_idOrdenMain);
             }
         }
     }

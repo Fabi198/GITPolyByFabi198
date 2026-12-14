@@ -1,13 +1,9 @@
-﻿using GITPolyByFabi198.Moldes;
+﻿using GITPolyByFabi198.Interfaces;
+using GITPolyByFabi198.Moldes;
 using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
 
-namespace GITPolyByFabi198.Services
+namespace GITPolyByFabi198.Services.OrderServices
 {
-
     public enum FlujoWebView
     {
         Inactivo,
@@ -16,40 +12,46 @@ namespace GITPolyByFabi198.Services
         OperacionManual
     }
 
-
-
-
-
-    public class WebViewService
+    public class WebViewService : IWebViewService
     {
-
         private static readonly Lazy<WebViewService> _instance = new(() => new WebViewService());
         public static WebViewService Instance => _instance.Value;
-
 
         public FlujoWebView EstadoActual { get; set; } = FlujoWebView.Inactivo;
         public string UrlPendientePostLogin { get; set; } = null;
 
-        private WebViewService() { }
+        public WebViewService() { }
 
-
-        public bool EvaluarCambioOrigen(string urlActual, string urlObjetivoAJAX, out string scriptAInyectar)
+        public bool EvaluarCambioOrigen(
+            string urlActual,
+            string urlObjetivoAJAX,
+            out string scriptAInyectar,
+            string username = null,
+            string password = null)
         {
             scriptAInyectar = null;
 
-            if (urlActual.Contains("login") || urlActual.Contains("auth") || urlActual.Contains("sign_in"))
+            if (string.IsNullOrWhiteSpace(urlActual))
+                return false;
+
+            if (urlActual.Contains("login", StringComparison.OrdinalIgnoreCase) ||
+                urlActual.Contains("auth", StringComparison.OrdinalIgnoreCase) ||
+                urlActual.Contains("sign_in", StringComparison.OrdinalIgnoreCase))
             {
                 EstadoActual = FlujoWebView.EsperandoLogin;
 
-                if (!string.IsNullOrEmpty(urlObjetivoAJAX) && urlObjetivoAJAX.Contains("so_feeder") == false)
+                if (!string.IsNullOrEmpty(urlObjetivoAJAX) && !urlObjetivoAJAX.Contains("so_feeder", StringComparison.OrdinalIgnoreCase))
                 {
                     UrlPendientePostLogin = urlObjetivoAJAX;
-                    System.Diagnostics.Debug.WriteLine($"[SERVICIOL] Login detectado. Guardando URL en la recámara: {UrlPendientePostLogin}");
+                    System.Diagnostics.Debug.WriteLine($"[SERVICIO] Login detectado. Guardando URL en la recámara: {UrlPendientePostLogin}");
                 }
 
-                if (App.PerfilActivo != null)
+                string user = username ?? App.PerfilActivo?.Username;
+                string pass = password ?? App.PerfilActivo?.Password;
+
+                if (!string.IsNullOrWhiteSpace(user))
                 {
-                    scriptAInyectar = JSInjectionModel.scriptInyeccionCompleta(App.PerfilActivo.Username, App.PerfilActivo.Password);
+                    scriptAInyectar = JSInjectionModel.scriptInyeccionCompleta(user, pass);
                     return true;
                 }
             }
@@ -57,12 +59,16 @@ namespace GITPolyByFabi198.Services
             return false;
         }
 
-
         public NavigationResult EvaluarCargaCompleta(string urlActual, string idOrdenActual)
         {
             var resultado = new NavigationResult();
 
-            if (EstadoActual == FlujoWebView.EsperandoLogin && !urlActual.Contains("login") && !urlActual.Contains("auth"))
+            if (string.IsNullOrWhiteSpace(urlActual))
+                return resultado;
+
+            if (EstadoActual == FlujoWebView.EsperandoLogin &&
+                !urlActual.Contains("login", StringComparison.OrdinalIgnoreCase) &&
+                !urlActual.Contains("auth", StringComparison.OrdinalIgnoreCase))
             {
                 if (!string.IsNullOrEmpty(UrlPendientePostLogin))
                 {
@@ -76,7 +82,7 @@ namespace GITPolyByFabi198.Services
                 }
             }
 
-            if (urlActual.Contains("/sales_orders/so_check_out/so_check_out"))
+            if (urlActual.Contains("/sales_orders/so_check_out/so_check_out", StringComparison.OrdinalIgnoreCase))
             {
                 if (EstadoActual == FlujoWebView.ProcesandoDespachoAutomatico)
                 {

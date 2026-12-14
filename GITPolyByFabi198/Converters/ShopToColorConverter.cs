@@ -1,4 +1,4 @@
-﻿using GITPolyByFabi198.Services;
+﻿using GITPolyByFabi198.Services.ConfigServices;
 using System;
 using System.Globalization;
 using System.Windows.Data;
