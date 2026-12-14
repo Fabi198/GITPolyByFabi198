@@ -493,8 +493,23 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- DERECHA: SWITCH TEMA + CERRAR SESIÓN + PERFIL ACTIVO -->
+            <!-- DERECHA: AYUDA + SWITCH TEMA + CERRAR SESIÓN + PERFIL ACTIVO -->
             <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <!-- Botón de Ayuda / Referencias de Colores y Atajos -->
+                <Button x:Name="BtnAyuda"
+                        Width="30" Height="30"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center"
+                        Click="BtnAyuda_Click"
+                        Style="{StaticResource IconButtonStyle}"
+                        ToolTip="Guía rápida: colores, estados y atajos">
+                    <TextBlock Text="?"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource AccentPrimaryBrush}"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center"/>
+                </Button>
                 <!-- Switch Modo Claro / Oscuro en vivo -->
                 <ToggleButton Margin="0,0,12,0"
                               VerticalAlignment="Center"
@@ -893,7 +908,7 @@
                                        Foreground="{DynamicResource AccentPrimaryBrush}"
                                        VerticalAlignment="Center"
                                        Margin="4,1,6,0"/>
-                            <TextBlock Text="Historial"
+                            <TextBlock Text="GIT+"
                                        Foreground="{DynamicResource TextPrimaryBrush}"
                                        FontSize="12"
                                        Margin="0,4,4,4"
@@ -1543,8 +1558,8 @@
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate>
                                         <Border BorderBrush="{DynamicResource BorderSubtleBrush}"
-                                                BorderThickness="0,0,0,1"
-                                                Padding="10,7">
+            BorderThickness="0,0,0,1"
+            Padding="10,7">
                                             <Grid>
                                                 <Grid.ColumnDefinitions>
                                                     <ColumnDefinition Width="Auto"/>
@@ -1553,41 +1568,52 @@
                                                 </Grid.ColumnDefinitions>
 
                                                 <TextBlock Grid.Column="0"
-                                                           Text="{Binding Id}"
-                                                           FontWeight="Bold"
-                                                           FontSize="12.5"
-                                                           Foreground="{DynamicResource AccentPrimaryBrush}"
-                                                           VerticalAlignment="Center"
-                                                           Margin="0,0,10,0"/>
+                       Text="{Binding Id}"
+                       FontWeight="Bold"
+                       FontSize="12.5"
+                       Foreground="{DynamicResource AccentPrimaryBrush}"
+                       VerticalAlignment="Center"
+                       Margin="0,0,10,0"/>
 
-                                                <TextBlock Grid.Column="1"
-                                                           Text="{Binding Descripcion}"
-                                                           FontSize="11.5"
-                                                           Foreground="{DynamicResource TextPrimaryBrush}"
-                                                           TextWrapping="Wrap"
-                                                           Margin="0,0,10,0"
-                                                           VerticalAlignment="Center"/>
+                                                <StackPanel Grid.Column="1"
+                        Margin="0,0,10,0"
+                        VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Descripcion}"
+                           FontSize="11.5"
+                           Foreground="{DynamicResource TextPrimaryBrush}"
+                           TextWrapping="Wrap"/>
+
+                                                    <StackPanel Orientation="Horizontal" Margin="0,3,0,0">
+                                                        <TextBlock Text="Etiqueta: "
+                               FontSize="11"
+                               Foreground="{DynamicResource TextMutedBrush}"/>
+                                                        <TextBlock Text="{Binding Etiqueta}"
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource AccentPrimaryBrush}"/>
+                                                    </StackPanel>
+                                                </StackPanel>
 
                                                 <Button Grid.Column="2"
-                                                        Tag="{Binding Id}"
-                                                        ToolTip="Copiar ID de orden"
-                                                        Padding="8,4"
-                                                        Cursor="Hand"
-                                                        Style="{StaticResource IconButtonStyle}"
-                                                        VerticalAlignment="Center"
-                                                        Click="BtnCopiarIdSemanal_Click">
+                    Tag="{Binding Id}"
+                    ToolTip="Copiar ID de orden"
+                    Padding="8,4"
+                    Cursor="Hand"
+                    Style="{StaticResource IconButtonStyle}"
+                    VerticalAlignment="Center"
+                    Click="BtnCopiarIdSemanal_Click">
                                                     <StackPanel Orientation="Horizontal" Margin="4,1">
                                                         <Path Data="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z"
-                                                              Fill="{DynamicResource TextPrimaryBrush}"
-                                                              Stretch="Uniform"
-                                                              Width="11" Height="11"
-                                                              VerticalAlignment="Center"
-                                                              Margin="0,0,5,0"/>
+                          Fill="{DynamicResource TextPrimaryBrush}"
+                          Stretch="Uniform"
+                          Width="11" Height="11"
+                          VerticalAlignment="Center"
+                          Margin="0,0,5,0"/>
                                                         <TextBlock Text="Copiar"
-                                                                   FontSize="11"
-                                                                   FontWeight="SemiBold"
-                                                                   Foreground="{DynamicResource TextPrimaryBrush}"
-                                                                   VerticalAlignment="Center"/>
+                               FontSize="11"
+                               FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               VerticalAlignment="Center"/>
                                                     </StackPanel>
                                                 </Button>
                                             </Grid>
@@ -1606,6 +1632,203 @@
                                FontWeight="SemiBold"
                                Foreground="#10B981"
                                Margin="0,8,0,0"/>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- OVERLAY MODAL DE GUÍA RÁPIDA Y REFERENCIAS DE COLORES -->
+        <Grid x:Name="ModalAyudaOverlay"
+      Grid.Row="0"
+      Grid.RowSpan="2"
+      Panel.ZIndex="120"
+      Margin="-12"
+      Background="#88090D16"
+      Visibility="Collapsed"
+      MouseLeftButtonDown="ModalAyudaOverlay_MouseLeftButtonDown">
+
+            <Border Width="680"
+            MaxHeight="580"
+            Background="{DynamicResource BgCardBrush}"
+            BorderBrush="{DynamicResource BorderStrongBrush}"
+            BorderThickness="1.2"
+            CornerRadius="12"
+            Padding="20,16"
+            HorizontalAlignment="Center"
+            VerticalAlignment="Center"
+            MouseLeftButtonDown="ModalAyudaCard_MouseLeftButtonDown">
+                <Border.Effect>
+                    <DropShadowEffect BlurRadius="24" ShadowDepth="6" Opacity="0.4"/>
+                </Border.Effect>
+
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="*"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Cabecera -->
+                    <Grid Grid.Row="0" Margin="0,0,0,12">
+                        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                            <Border Width="26" Height="26" CornerRadius="13" Background="{DynamicResource AccentPrimaryBrush}" Margin="0,0,10,0">
+                                <TextBlock Text="?" Foreground="White" FontWeight="Bold" FontSize="14" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel>
+                                <TextBlock Text="Guía Rápida y Referencias Visuales"
+                                   FontSize="15.5"
+                                   FontWeight="Bold"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                <TextBlock Text="Significado de colores, círculos de fecha, estados de stock y atajos de teclado"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource TextMutedBrush}"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <Button x:Name="BtnCerrarModalAyuda"
+                        Width="30" Height="30"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Click="BtnCerrarModalAyuda_Click"
+                        Style="{StaticResource IconButtonStyle}"
+                        ToolTip="Cerrar (Esc)">
+                            <TextBlock Text="&#xE711;"
+                               FontFamily="Segoe MDL2 Assets"
+                               FontSize="11.5"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        </Button>
+                    </Grid>
+
+                    <!-- Contenido Scrolleable -->
+                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="0,0,6,0">
+                        <StackPanel>
+
+                            <!-- SECCIÓN 1: CÍRCULOS DE FECHA DE ETIQUETA (Y ZONAS EN FLEX) -->
+                            <Border Background="{DynamicResource BgSubCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="1. Círculo Izquierdo (Copiar ID)" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,4"/>
+                                    <TextBlock Text="Haciendo clic en el círculo copiás el ID de la orden. El color indica la fecha de la etiqueta (en Flex muestra la sigla y color de Zona):"
+                                       FontSize="11.5" Foreground="{DynamicResource TextMutedBrush}" Margin="0,0,0,8" TextWrapping="Wrap"/>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Ellipse Width="15" Height="15" Fill="#FACC15" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Amarillo: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Sin etiqueta." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Ellipse Width="15" Height="15" Fill="#EF4444" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Rojo: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Etiqueta con fecha anterior a hoy." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Ellipse Width="15" Height="15" Fill="#F97316" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Naranja: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Etiqueta con fecha de hoy." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Ellipse Width="15" Height="15" Fill="#22C55E" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Verde: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Etiqueta con fecha de mañana o mas adelante." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Ellipse Width="15" Height="15" Fill="#8B5CF6" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.2" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Violeta: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Etiqueta sin fecha." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- SECCIÓN 2: COLORES EN LAS FILAS DE ÓRDENES -->
+                            <Border Background="{DynamicResource BgSubCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="2. Colores de Fondo en las Filas" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Border Width="18" Height="18" CornerRadius="4" Background="#FEF08A" BorderBrush="#CA8A04" BorderThickness="1" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Fila Amarilla: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Orden sin etiqueta." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Border Width="18" Height="18" CornerRadius="4" Background="#1E293B" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Fila Oscura / Resaltada: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Orden actualmente seleccionada en la grilla." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <StackPanel Orientation="Horizontal" Margin="0,0,10,0" VerticalAlignment="Center">
+                                            <Ellipse Width="10" Height="10" Fill="#2563EB" Margin="0,0,3,0"/>
+                                            <Ellipse Width="10" Height="10" Fill="#0EA5E9" Margin="0,0,3,0"/>
+                                            <Ellipse Width="10" Height="10" Fill="#EC4899" Margin="0,0,3,0"/>
+                                            <Ellipse Width="10" Height="10" Fill="#16A34A"/>
+                                        </StackPanel>
+                                        <TextBlock Text="Tinte de Fondo por Tienda: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center"/>
+                                        <TextBlock Text="En Flex, identifica el canal (MallWeb, SurfWeb, Shira, Shopify o Gestion)." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- SECCIÓN 3: STOCK PRINCIPAL -->
+                            <Border Background="{DynamicResource BgSubCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="3. Estados en Stock Principal (Historial → Stock Principal)" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,8"/>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Ellipse Width="14" Height="14" Fill="#FACC15" Stroke="#334155" StrokeThickness="1" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Círculo Amarillo: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="Orden sin listas de empaque cerradas / sin seriales preparados." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Ellipse Width="14" Height="14" Fill="#F97316" Stroke="#334155" StrokeThickness="1" Margin="0,0,10,0"/>
+                                        <TextBlock Text="Círculo Naranja: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="Orden en preparación / lista de empaque en curso." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+
+                                    <StackPanel Orientation="Horizontal" Margin="0,3">
+                                        <Grid Width="14" Height="14" Margin="0,0,10,0">
+                                            <Path Data="M 7,0 A 7,7 0 0,0 7,14 Z" Fill="#FACC15"/>
+                                            <Path Data="M 7,0 A 7,7 0 0,1 7,14 Z" Fill="#F97316"/>
+                                            <Ellipse Stroke="#334155" StrokeThickness="1"/>
+                                        </Grid>
+                                        <TextBlock Text="Mitad Amarillo / Mitad Naranja: " FontWeight="Bold" FontSize="12" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                        <TextBlock Text="Orden con listas de empaque mixtas (parcialmente preparada)." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- SECCIÓN 4: SECCIONES, BUSCADORES Y ATAJOS -->
+                            <Border Background="{DynamicResource BgSubCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10" Margin="0,0,0,10">
+                                <StackPanel>
+                                    <TextBlock Text="4. Vistas, Buscadores y Atajos de Teclado" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6"/>
+                                    <TextBlock Text="• Abiertas / Cerradas: Lista general del día. Doble clic en cualquier fila abre el despacho en GIT." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Por Artículo: Agrupa las órdenes abiertas por categoría (PC, Combos, Periféricos, etc.) al finalizar la carga." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• ID Orden: Abre esa orden en el webview de la derecha." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Buscar: Busca los ultimos 4 digitos de la etiqueta en las ordenes abiertas y cerradas de hoy." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• 7d: Busca por ID Orden o etiqueta en listas de hoy y hasta los últimos 7 días." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Ctrl + A: Descarga e imprime la etiqueta (en Shopify genera guía en Envia.com y la adjunta en GIT)." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Ctrl + S: Cierra lista de empaque en GIT." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Ctrl + Z: Cierra orden localmente." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Esc: Cierra modales." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- SECCIÓN 5: MÓDULO DE HISTORIAL -->
+                            <Border Background="{DynamicResource BgSubCardBrush}" BorderBrush="{DynamicResource BorderSubtleBrush}" BorderThickness="1" CornerRadius="8" Padding="12,10">
+                                <StackPanel>
+                                    <TextBlock Text="5. Módulo de GIT+" FontSize="13" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,0,0,6"/>
+                                    <TextBlock Text="• Historial: Buscar un serial en GIT." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Stock desde Historial: Abre el stock de Orden de Venta Alta según el ID del serial buscado." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Orden de Venta Alta: Buscar un ID en GIT." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                    <TextBlock Text="• Stock: Genera una cuenta completa del físico que se tiene que encontrar según un ID, repasando todas las órdenes con comprometidos y sumando o no según si están pasados en la orden." FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" Margin="0,2" TextWrapping="Wrap"/>
+                                </StackPanel>
+                            </Border>
+
+                        </StackPanel>
+                    </ScrollViewer>
                 </Grid>
             </Border>
         </Grid>

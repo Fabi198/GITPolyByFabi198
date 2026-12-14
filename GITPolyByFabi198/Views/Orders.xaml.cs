@@ -3,6 +3,7 @@ using GITPolyByFabi198.Services;
 using GITPolyByFabi198.ViewModels;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Threading.Tasks;
 using System.Windows;
@@ -452,7 +453,7 @@ namespace GITPolyByFabi198.Views
             string criterio = TxtBuscarSemanal.Text?.Trim();
             if (string.IsNullOrWhiteSpace(criterio))
             {
-                MessageBox.Show("Ingresá un ID de orden completo o los últimos 4 números de etiqueta.",
+                MessageBox.Show("Ingresá parte o el total del ID de orden, etiqueta o descripción.",
                                 "Buscar en Historial Semanal", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
@@ -461,14 +462,18 @@ namespace GITPolyByFabi198.Views
 
             if (resultados == null || resultados.Count == 0)
             {
-                string tipo = criterio.Length > 4 ? "ID de orden" : "últimos 4 dígitos de etiqueta";
-                MessageBox.Show($"No se encontró ninguna orden cerrada en los últimos 7 días con ese {tipo}: '{criterio}'.",
+                MessageBox.Show($"No se encontró ninguna orden cerrada en los últimos 7 días que coincida con: '{criterio}'.",
                                 "Sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
 
+            MostrarModalResultadosBusqueda(resultados, $"{resultados.Count} coincidencia(s) en últimos 7 días para \"{criterio}\":");
+        }
+
+        private void MostrarModalResultadosBusqueda(IEnumerable<OrdenModel> resultados, string subtitulo)
+        {
             LstResultadosSemanal.ItemsSource = resultados;
-            TxtSubtituloBusquedaSemanal.Text = $"{resultados.Count} coincidencia(s) para \"{criterio}\":";
+            TxtSubtituloBusquedaSemanal.Text = subtitulo;
             TxtCopiadoSemanalFeedback.Text = "";
 
             WebPreview.Visibility = Visibility.Collapsed;
@@ -836,7 +841,23 @@ namespace GITPolyByFabi198.Views
 
             BuscarOrdenEnListaResult result = _viewModel.BuscarOrdenEnListas();
 
-            if (result != null && result.OrdenEncontrada != null && !string.IsNullOrEmpty(result.OrdenEncontrada.Id))
+            if (result == null || result.TodasLasCoincidencias == null || result.TodasLasCoincidencias.Count == 0)
+                return;
+
+            // Si hay múltiples coincidencias (por ID parcial o por etiqueta), las mostramos todas en el modal
+            if (result.TodasLasCoincidencias.Count > 1)
+            {
+                string criterio = (_viewModel.TxtSearchOrderOnList ?? "").Trim();
+                int cantAbiertas = result.CoincidenciasAbiertas.Count;
+                int cantCerradas = result.CoincidenciasCerradas.Count;
+                string subtitulo = $"{result.TodasLasCoincidencias.Count} coincidencia(s) para \"{criterio}\" ({cantAbiertas} abiertas, {cantCerradas} cerradas):";
+
+                MostrarModalResultadosBusqueda(result.TodasLasCoincidencias, subtitulo);
+                return;
+            }
+
+            // Si hay exactamente 1 coincidencia, mantenemos el foco directo en la lista correspondiente
+            if (result.OrdenEncontrada != null && !string.IsNullOrEmpty(result.OrdenEncontrada.Id))
             {
                 ListBox listaActiva = result.EsAbierta ? LstAbiertas : LstCerradas;
 
@@ -1018,15 +1039,53 @@ namespace GITPolyByFabi198.Views
             }
         }
 
+        // =========================================================================
+        // MODAL DE AYUDA / GUÍA RÁPIDA
+        // =========================================================================
+
+        private void BtnAyuda_Click(object sender, RoutedEventArgs e)
+        {
+            WebPreview.Visibility = Visibility.Collapsed;
+            ModalAyudaOverlay.Visibility = Visibility.Visible;
+        }
+
+        private void CerrarModalAyuda()
+        {
+            ModalAyudaOverlay.Visibility = Visibility.Collapsed;
+            WebPreview.Visibility = Visibility.Visible;
+        }
+
+        private void BtnCerrarModalAyuda_Click(object sender, RoutedEventArgs e)
+        {
+            CerrarModalAyuda();
+        }
+
+        private void ModalAyudaOverlay_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            CerrarModalAyuda();
+        }
+
+        private void ModalAyudaCard_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+        {
+            e.Handled = true;
+        }
+
         private async void Window_GlobalKeyDown(object sender, KeyEventArgs e)
         {
+
+            if (e.Key == Key.Escape && ModalAyudaOverlay.Visibility == Visibility.Visible)
+            {
+                e.Handled = true;
+                CerrarModalAyuda();
+                return;
+            }
+
             if (e.Key == Key.Escape && ModalBusquedaSemanalOverlay.Visibility == Visibility.Visible)
             {
                 e.Handled = true;
                 CerrarModalBusquedaSemanal();
                 return;
             }
-
 
             // Cerrar modal de historial con Escape si está abierto
             if (e.Key == Key.Escape && ModalHistorialOverlay.Visibility == Visibility.Visible)

@@ -9,6 +9,7 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Input;
@@ -31,6 +32,7 @@ namespace GITPolyByFabi198.ViewModels
 
         private bool _isScanningTask1Active = false;
         private bool _procesandoBusquedaExterna = false;
+        private CancellationTokenSource _ctsEscaneoTienda;
 
         public ObservableCollection<OrdenModel> OrdenesAbiertas { get; set; } = new ObservableCollection<OrdenModel>();
         private Dictionary<string, OrdenModel> _ordenesAbiertasPorId = new();
@@ -130,7 +132,7 @@ namespace GITPolyByFabi198.ViewModels
 
         /// <summary>
         /// Ejecuta en segundo plano todo el ciclo de Envia.com para órdenes de Shopify (279)
-        /// sin abrir el WebPreview, sube el PDF adjunto a GIT y reporta cada paso del progreso.
+        /// sin abrir el WebPreview, sube el PDF adjunto a GIT (si aún no estaba adjunto) y reporta cada paso del progreso.
         /// </summary>
         public async Task<(bool exito, string rutaPdf, string mensaje)> ProcesarEtiquetaShopifyEnSegundoPlanoAsync(
             string orderId,
@@ -180,20 +182,27 @@ namespace GITPolyByFabi198.ViewModels
                 string carpetaTemp = Path.Combine(Path.GetTempPath(), "GITPolyEtiquetas");
                 var (rutaPdf, infoActualizada) = await _enviaService.ObtenerOGenerarEtiquetaPdfAsync(shopifyId, carpetaTemp);
 
-                // Subimos automáticamente el PDF de la etiqueta como documento adjunto en GIT (solo Shopify)
-                NotificarPaso($"Adjuntando etiqueta {infoActualizada.TrackingNumber} en GIT...");
-                bool subidaOk = await _ordersService.SubirDocumentoOrdenAsync(orderId, rutaPdf, infoActualizada.TrackingNumber);
+                bool yaEstabaEnGit = DetallesActuales != null
+                    && string.Equals(DetallesActuales.Id?.Trim(), orderId.Trim(), StringComparison.OrdinalIgnoreCase)
+                    && DetallesActuales.Etiqueta?.TieneEtiqueta == true;
 
-                if (subidaOk && !string.IsNullOrWhiteSpace(infoActualizada.TrackingNumber))
+                // Subimos automáticamente el PDF de la etiqueta como documento adjunto en GIT solo si aún no estaba adjunto
+                if (!yaEstabaEnGit)
                 {
-                    string etiquetaFormateada = _labelService.FormatearNombreEtiqueta($"{infoActualizada.TrackingNumber}.pdf");
-                    if (_ordenesAbiertasPorId.TryGetValue(orderId.Trim(), out var ordenLocal))
+                    NotificarPaso($"Adjuntando etiqueta {infoActualizada.TrackingNumber} en GIT...");
+                    bool subidaOk = await _ordersService.SubirDocumentoOrdenAsync(orderId, rutaPdf, infoActualizada.TrackingNumber);
+
+                    if (subidaOk && !string.IsNullOrWhiteSpace(infoActualizada.TrackingNumber))
                     {
-                        ordenLocal.Etiqueta = etiquetaFormateada;
-                    }
-                    if (DetallesActuales != null && string.Equals(DetallesActuales.Id?.Trim(), orderId.Trim(), StringComparison.OrdinalIgnoreCase))
-                    {
-                        DetallesActuales.Etiqueta = await _labelService.CargarEtiquetaOrdenAsync(orderId.Trim());
+                        string etiquetaFormateada = _labelService.FormatearNombreEtiqueta($"{infoActualizada.TrackingNumber}.pdf");
+                        if (_ordenesAbiertasPorId.TryGetValue(orderId.Trim(), out var ordenLocal))
+                        {
+                            ordenLocal.Etiqueta = etiquetaFormateada;
+                        }
+                        if (DetallesActuales != null && string.Equals(DetallesActuales.Id?.Trim(), orderId.Trim(), StringComparison.OrdinalIgnoreCase))
+                        {
+                            DetallesActuales.Etiqueta = await _labelService.CargarEtiquetaOrdenAsync(orderId.Trim());
+                        }
                     }
                 }
 
@@ -358,22 +367,13 @@ namespace GITPolyByFabi198.ViewModels
                 return new List<OrdenModel>();
 
             string q = criterio.Trim();
-            bool esNumeroPedidoCompleto = q.Length > 4;
 
-            if (esNumeroPedidoCompleto)
-            {
-                return _historialSemanalCompleto
-                    .Where(o => !string.IsNullOrEmpty(o.Id) &&
-                                string.Equals(o.Id.Trim(), q, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-            }
-            else
-            {
-                return _historialSemanalCompleto
-                    .Where(o => !string.IsNullOrEmpty(o.Etiqueta) &&
-                                o.Etiqueta.Trim().EndsWith(q, StringComparison.OrdinalIgnoreCase))
-                    .ToList();
-            }
+            return _historialSemanalCompleto
+                .Where(o =>
+                    (!string.IsNullOrEmpty(o.Id) && o.Id.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(o.Etiqueta) && o.Etiqueta.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(o.Descripcion) && o.Descripcion.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0))
+                .ToList();
         }
 
         public void IniciarMonitoreoFlex() => _timerFlexEnVivo.Start();
@@ -428,7 +428,7 @@ namespace GITPolyByFabi198.ViewModels
                     }
 
                     ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
-                    _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+                    _ = Tarea2_EnriquecerDatosEnFlujoAsync(_ctsEscaneoTienda?.Token ?? CancellationToken.None);
                 }
                 catch (Exception ex)
                 {
@@ -473,7 +473,8 @@ namespace GITPolyByFabi198.ViewModels
 
                     if (ordenProcesada != null)
                     {
-                        yaCerrada.Etiqueta = ordenProcesada.Etiqueta;
+                        if (!string.IsNullOrWhiteSpace(ordenProcesada.Etiqueta))
+                            yaCerrada.Etiqueta = ordenProcesada.Etiqueta;
                         yaCerrada.Tienda = ordenProcesada.Tienda;
                     }
 
@@ -637,6 +638,9 @@ namespace GITPolyByFabi198.ViewModels
             if (string.IsNullOrEmpty(IdTiendaSeleccionada)) return;
 
             _timerFlexEnVivo.Stop();
+            _ctsEscaneoTienda?.Cancel();
+            _ctsEscaneoTienda = new CancellationTokenSource();
+            var token = _ctsEscaneoTienda.Token;
 
             if (IdTiendaSeleccionada == "999" || IdTiendaSeleccionada == "998")
             {
@@ -663,7 +667,7 @@ namespace GITPolyByFabi198.ViewModels
                         }
                         ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
                         MostrarProgressBar = false;
-                        _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+                        _ = Tarea2_EnriquecerDatosEnFlujoAsync(token);
 
                         _timerFlexEnVivo.Start();
                     }
@@ -686,12 +690,12 @@ namespace GITPolyByFabi198.ViewModels
                 _timerFlexEnVivo.Stop();
                 ResetAllList();
 
-                _ = Tarea1_DescargarYAgregarPaginasAsync(IdTiendaSeleccionada);
-                _ = Tarea2_EnriquecerDatosEnFlujoAsync();
+                _ = Tarea1_DescargarYAgregarPaginasAsync(IdTiendaSeleccionada, token);
+                _ = Tarea2_EnriquecerDatosEnFlujoAsync(token);
             }
         }
 
-        private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId)
+        private async Task Tarea1_DescargarYAgregarPaginasAsync(string tiendaId, CancellationToken cancellationToken)
         {
             MostrarProgressBar = true;
             TxtEstadoCarga = $"Conectando con {tiendaId}...";
@@ -704,139 +708,161 @@ namespace GITPolyByFabi198.ViewModels
             int paginaActual = 1;
             bool hayMasPaginas = true;
 
-            while (hayMasPaginas)
+            try
             {
-                TxtEstadoCarga = $"Escaneando página {paginaActual}... ({OrdenesAbiertas.Count} órdenes válidas)";
-
-                var result = await _ordersService.ObtenerOrdenesOCASA(IdTiendaSeleccionada, paginaActual, urlFeeder, ColaIdsParaEnriquecer);
-                hayMasPaginas = result.HayMasPaginas;
-
-                if (result.HayMasPaginas) { paginaActual++; }
-
-                if (result.Ordenes != null && result.Ordenes.Count > 0)
+                while (hayMasPaginas && !cancellationToken.IsCancellationRequested)
                 {
-                    var idsExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Id));
+                    TxtEstadoCarga = $"Escaneando página {paginaActual}... ({OrdenesAbiertas.Count} órdenes válidas)";
 
-                    foreach (var ord in result.Ordenes)
+                    var result = await _ordersService.ObtenerOrdenesOCASA(
+                        IdTiendaSeleccionada,
+                        paginaActual,
+                        urlFeeder,
+                        ColaIdsParaEnriquecer,
+                        estado => TxtEstadoCarga = estado,
+                        cancellationToken);
+
+                    hayMasPaginas = result.HayMasPaginas;
+
+                    if (result.HayMasPaginas) { paginaActual++; }
+
+                    if (result.Ordenes != null && result.Ordenes.Count > 0)
                     {
-                        if (!idsExistentes.Contains(ord.Id) && !_ordenesCerradasPorId.ContainsKey(ord.Id))
+                        var idsExistentes = new HashSet<string>(OrdenesAbiertas.Select(o => o.Id));
+
+                        foreach (var ord in result.Ordenes)
                         {
-                            IsExpAbiertasExpanded = true;
-                            OrdenesAbiertas.Add(ord);
-                            _ordenesAbiertasPorId[ord.Id] = ord;
-                            ColaIdsParaEnriquecer.Enqueue(ord.Id);
+                            if (!idsExistentes.Contains(ord.Id) && !_ordenesCerradasPorId.ContainsKey(ord.Id))
+                            {
+                                IsExpAbiertasExpanded = true;
+                                OrdenesAbiertas.Add(ord);
+                                _ordenesAbiertasPorId[ord.Id] = ord;
+                                ColaIdsParaEnriquecer.Enqueue(ord.Id);
+                            }
                         }
+
+                        ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
                     }
 
-                    ActualizarSeparadoresPorId(OrdenesAbiertas, esParaCategorias: false);
+                    await Task.Delay(50, cancellationToken);
                 }
-
-                await Task.Delay(50);
             }
-
-            MostrarProgressBar = false;
-            _isScanningTask1Active = false;
+            catch (OperationCanceledException)
+            {
+                System.Diagnostics.Debug.WriteLine("[TAREA 1] Escaneo cancelado por cambio de tienda.");
+            }
+            finally
+            {
+                MostrarProgressBar = false;
+                _isScanningTask1Active = false;
+            }
         }
 
-        private async Task Tarea2_EnriquecerDatosEnFlujoAsync()
+        private async Task Tarea2_EnriquecerDatosEnFlujoAsync(CancellationToken cancellationToken)
         {
-            while (_isScanningTask1Active || !ColaIdsParaEnriquecer.IsEmpty)
+            try
             {
-                if (ColaIdsParaEnriquecer.TryDequeue(out string id))
+                while ((_isScanningTask1Active || !ColaIdsParaEnriquecer.IsEmpty) && !cancellationToken.IsCancellationRequested)
                 {
-                    try
+                    if (ColaIdsParaEnriquecer.TryDequeue(out string id))
                     {
-                        var datos = await _ordersService.EnriquecerOrden(id);
-
-                        if (_ordenesAbiertasPorId.TryGetValue(id, out var orden))
+                        try
                         {
-                            orden.Descripcion = datos.descripcion;
-                            orden.Etiqueta = datos.etiqueta;
+                            var datos = await _ordersService.EnriquecerOrden(id, cancellationToken);
+
+                            if (_ordenesAbiertasPorId.TryGetValue(id, out var orden))
+                            {
+                                orden.Descripcion = datos.descripcion;
+                                orden.Etiqueta = datos.etiqueta;
+                            }
                         }
+                        catch (OperationCanceledException)
+                        {
+                            throw;
+                        }
+                        catch (Exception ex)
+                        {
+                            System.Diagnostics.Debug.WriteLine($"[TAREA 2 ERROR] Falló ID {id}: {ex.Message}");
+
+                            if (_ordenesAbiertasPorId.TryGetValue(id, out var ordenFallida))
+                            {
+                                ordenFallida.Etiqueta = "Error";
+                                ordenFallida.Descripcion = "Detalle no disponible";
+                            }
+                        }
+
+                        await Task.Delay(150, cancellationToken);
                     }
-                    catch (Exception ex)
+                    else
                     {
-                        System.Diagnostics.Debug.WriteLine($"[TAREA 2 ERROR] Falló ID {id}: {ex.Message}");
-
-                        if (_ordenesAbiertasPorId.TryGetValue(id, out var ordenFallida))
-                        {
-                            ordenFallida.Etiqueta = "Error";
-                            ordenFallida.Descripcion = "Detalle no disponible";
-                        }
+                        await Task.Delay(200, cancellationToken);
                     }
-
-                    await Task.Delay(150);
                 }
-                else
+
+                if (cancellationToken.IsCancellationRequested) return;
+
+                List<OrdenModel> copiaAbiertas;
+                lock (OrdenesAbiertas)
                 {
-                    await Task.Delay(200);
+                    copiaAbiertas = OrdenesAbiertas.ToList();
                 }
+
+                await ClasificarYOrdenarTodoElBloqueAsync(copiaAbiertas);
             }
-
-            List<OrdenModel> copiaAbiertas;
-            lock (OrdenesAbiertas)
+            catch (OperationCanceledException)
             {
-                copiaAbiertas = OrdenesAbiertas.ToList();
+                System.Diagnostics.Debug.WriteLine("[TAREA 2] Enriquecimiento cancelado por cambio de tienda.");
             }
-
-            await ClasificarYOrdenarTodoElBloqueAsync(copiaAbiertas);
         }
 
         public BuscarOrdenEnListaResult BuscarOrdenEnListas()
         {
-            BuscarOrdenEnListaResult result = new BuscarOrdenEnListaResult();
-            string criterio = _txtSearchOrderOnList.Trim().ToUpper();
-            bool esBusquedaPorEtiqueta = (criterio.Length == 4);
+            var result = new BuscarOrdenEnListaResult();
+            string criterio = (_txtSearchOrderOnList ?? "").Trim();
             result.OrdenEncontrada.Id = "";
 
-            if (!esBusquedaPorEtiqueta)
+            if (string.IsNullOrEmpty(criterio))
+                return result;
+
+            bool Coincide(OrdenModel o) =>
+                o != null && (
+                    (!string.IsNullOrEmpty(o.Id) && o.Id.IndexOf(criterio, StringComparison.OrdinalIgnoreCase) >= 0) ||
+                    (!string.IsNullOrEmpty(o.Etiqueta) && o.Etiqueta.IndexOf(criterio, StringComparison.OrdinalIgnoreCase) >= 0)
+                );
+
+            var abiertasCoincidentes = OrdenesAbiertas.Where(Coincide).ToList();
+            var cerradasCoincidentes = OrdenesCerradas.Where(Coincide).ToList();
+
+            result.CoincidenciasAbiertas = abiertasCoincidentes;
+            result.CoincidenciasCerradas = cerradasCoincidentes;
+
+            foreach (var ord in abiertasCoincidentes)
             {
-                if (_ordenesAbiertasPorId.TryGetValue(criterio, out var ordenAbierta))
-                {
-                    result.OrdenEncontrada = ordenAbierta;
-                    result.EsAbierta = true;
-                }
-                else if (_ordenesCerradasPorId.TryGetValue(criterio, out var ordenCerrada))
-                {
-                    result.OrdenEncontrada = ordenCerrada;
-                    result.EsAbierta = false;
-                }
+                if (!result.TodasLasCoincidencias.Any(x => string.Equals(x.Id?.Trim(), ord.Id?.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    result.TodasLasCoincidencias.Add(ord);
+            }
+
+            foreach (var ord in cerradasCoincidentes)
+            {
+                if (!result.TodasLasCoincidencias.Any(x => string.Equals(x.Id?.Trim(), ord.Id?.Trim(), StringComparison.OrdinalIgnoreCase)))
+                    result.TodasLasCoincidencias.Add(ord);
+            }
+
+            if (abiertasCoincidentes.Count > 0)
+            {
+                result.OrdenEncontrada = abiertasCoincidentes[0];
+                result.EsAbierta = true;
+                IsExpAbiertasExpanded = true;
+            }
+            else if (cerradasCoincidentes.Count > 0)
+            {
+                result.OrdenEncontrada = cerradasCoincidentes[0];
+                result.EsAbierta = false;
+                IsExpCerradasExpanded = true;
             }
             else
             {
-                foreach (OrdenModel orden in OrdenesAbiertas)
-                {
-                    if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
-                    {
-                        result.OrdenEncontrada = orden;
-                        result.EsAbierta = true;
-                        break;
-                    }
-                }
-
-                if (string.IsNullOrEmpty(result.OrdenEncontrada.Id))
-                {
-                    foreach (OrdenModel orden in OrdenesCerradas)
-                    {
-                        if (!string.IsNullOrEmpty(orden.Etiqueta) && orden.Etiqueta.EndsWith(criterio))
-                        {
-                            result.OrdenEncontrada = orden;
-                            result.EsAbierta = false;
-                            break;
-                        }
-                    }
-                }
-            }
-
-            if (!string.IsNullOrEmpty(result.OrdenEncontrada.Id))
-            {
-                if (result.EsAbierta) IsExpAbiertasExpanded = true;
-                else IsExpCerradasExpanded = true;
-            }
-            else
-            {
-                string tipoFiltro = esBusquedaPorEtiqueta ? "últimos 4 dígitos de etiqueta" : "ID de orden";
-                MessageBox.Show($"No se encontró ninguna orden (Abierta o Cerrada) que coincida con el {tipoFiltro}: '{criterio}'",
+                MessageBox.Show($"No se encontró ninguna orden (Abierta o Cerrada) que coincida con: '{criterio}'",
                                 "Búsqueda sin resultados", MessageBoxButton.OK, MessageBoxImage.Information);
             }
 
@@ -848,5 +874,8 @@ namespace GITPolyByFabi198.ViewModels
     {
         public OrdenModel OrdenEncontrada { get; set; } = new OrdenModel();
         public bool EsAbierta { get; set; }
+        public List<OrdenModel> CoincidenciasAbiertas { get; set; } = new List<OrdenModel>();
+        public List<OrdenModel> CoincidenciasCerradas { get; set; } = new List<OrdenModel>();
+        public List<OrdenModel> TodasLasCoincidencias { get; set; } = new List<OrdenModel>();
     }
 }

@@ -10,6 +10,7 @@ using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using System.Threading.Tasks;
 
 namespace GITPolyByFabi198.Services
@@ -30,6 +31,41 @@ namespace GITPolyByFabi198.Services
             _shopifyIdsCorreoCache = null;
         }
 
+        /// <summary>
+        /// Reintenta indefinidamente hasta que GIT devuelva una respuesta válida (o se cancele el token).
+        /// La espera crece progresivamente hasta un tope de 5 segundos por intento.
+        /// </summary>
+        private async Task<T> EjecutarConReintentosInfinitosAsync<T>(
+            Func<Task<T>> operacion,
+            string contexto,
+            Action<string> onReintento = null,
+            CancellationToken cancellationToken = default)
+        {
+            int intento = 0;
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                intento++;
+
+                try
+                {
+                    return await operacion();
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    int esperaMs = Math.Min(1500 * intento, 5000);
+                    System.Diagnostics.Debug.WriteLine($"[GIT REINTENTO #{intento}] {contexto}: {ex.Message} (esperando {esperaMs}ms)");
+                    onReintento?.Invoke($"GIT sin respuesta ({contexto}) - Reintento #{intento}...");
+                    await Task.Delay(esperaMs, cancellationToken);
+                }
+            }
+        }
+
         public async Task<bool> SubirDocumentoOrdenAsync(string idOrden, string rutaPdfLocal, string trackingNumber)
         {
             if (string.IsNullOrWhiteSpace(idOrden) || string.IsNullOrWhiteSpace(rutaPdfLocal) || !File.Exists(rutaPdfLocal))
@@ -37,44 +73,46 @@ namespace GITPolyByFabi198.Services
 
             try
             {
-                var handler = new HttpClientHandler
+                return await EjecutarConReintentosInfinitosAsync(async () =>
                 {
-                    CookieContainer = _authService.GetCookieContainer(),
-                    UseCookies = true
-                };
+                    var handler = new HttpClientHandler
+                    {
+                        CookieContainer = _authService.GetCookieContainer(),
+                        UseCookies = true
+                    };
 
-                using var client = new HttpClient(handler);
-                string baseUrlLimpia = UrlModel.BaseUrl.TrimEnd('/');
-                string idLimpio = idOrden.Trim();
-                string url = $"{baseUrlLimpia}/modulos/sales_orders/so_check_out/add_document/?so={Uri.EscapeDataString(idLimpio)}";
+                    using var client = new HttpClient(handler);
+                    string baseUrlLimpia = UrlModel.BaseUrl.TrimEnd('/');
+                    string idLimpio = idOrden.Trim();
+                    string url = $"{baseUrlLimpia}/modulos/sales_orders/so_check_out/add_document/?so={Uri.EscapeDataString(idLimpio)}";
 
-                using var form = new MultipartFormDataContent();
-                string descripcion = !string.IsNullOrWhiteSpace(trackingNumber)
-                    ? trackingNumber.Trim()
-                    : Path.GetFileNameWithoutExtension(rutaPdfLocal);
+                    using var form = new MultipartFormDataContent();
+                    string descripcion = !string.IsNullOrWhiteSpace(trackingNumber)
+                        ? trackingNumber.Trim()
+                        : Path.GetFileNameWithoutExtension(rutaPdfLocal);
 
-                form.Add(new StringContent(descripcion), "description");
-                form.Add(new StringContent(""), "notes");
-                form.Add(new StringContent("27"), "type"); // 27 = Etiqueta de Despacho
+                    form.Add(new StringContent(descripcion), "description");
+                    form.Add(new StringContent(""), "notes");
+                    form.Add(new StringContent("27"), "type"); // 27 = Etiqueta de Despacho
 
-                byte[] pdfBytes = await File.ReadAllBytesAsync(rutaPdfLocal);
-                var fileContent = new ByteArrayContent(pdfBytes);
-                fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
-                string nombreArchivo = $"{descripcion}.pdf";
-                form.Add(fileContent, "document", nombreArchivo);
+                    byte[] pdfBytes = await File.ReadAllBytesAsync(rutaPdfLocal);
+                    var fileContent = new ByteArrayContent(pdfBytes);
+                    fileContent.Headers.ContentType = new MediaTypeHeaderValue("application/pdf");
+                    string nombreArchivo = $"{descripcion}.pdf";
+                    form.Add(fileContent, "document", nombreArchivo);
 
-                form.Add(new StringContent("form_documents"), "_ajax_form_parent_id");
+                    form.Add(new StringContent("form_documents"), "_ajax_form_parent_id");
 
-                using var request = new HttpRequestMessage(HttpMethod.Post, url);
-                request.Headers.Referrer = new Uri($"{baseUrlLimpia}/modulos/sales_orders/so_check_out/so_check_out?sales_order={idLimpio}");
-                request.Content = form;
+                    using var request = new HttpRequestMessage(HttpMethod.Post, url);
+                    request.Headers.Referrer = new Uri($"{baseUrlLimpia}/modulos/sales_orders/so_check_out/so_check_out?sales_order={idLimpio}");
+                    request.Content = form;
 
-                using var response = await client.SendAsync(request);
-                if (!response.IsSuccessStatusCode)
-                    return false;
+                    using var response = await client.SendAsync(request);
+                    response.EnsureSuccessStatusCode();
 
-                string htmlRespuesta = await response.Content.ReadAsStringAsync();
-                return htmlRespuesta.Contains("\"status\": \"OK\"") || htmlRespuesta.Contains("Cambios guardados exitosamente");
+                    string htmlRespuesta = await response.Content.ReadAsStringAsync();
+                    return htmlRespuesta.Contains("\"status\": \"OK\"") || htmlRespuesta.Contains("Cambios guardados exitosamente");
+                }, $"SubirDocumentoOrden {idOrden}");
             }
             catch (Exception ex)
             {
@@ -90,7 +128,9 @@ namespace GITPolyByFabi198.Services
             try
             {
                 string urlOrden = $"{UrlModel.BuscarOrden}{idOrden}";
-                string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
+                string htmlContent = await EjecutarConReintentosInfinitosAsync(
+                    () => _authService.GetHtmlPageAsync(urlOrden),
+                    $"ProcesarBusquedaDeOrden {idOrden}");
 
                 HtmlDocument doc = new HtmlDocument();
                 doc.LoadHtml(htmlContent);
@@ -254,7 +294,13 @@ namespace GITPolyByFabi198.Services
             return await _googleService.ObtenerOrdenesAbiertas(idTienda);
         }
 
-        public async Task<OrdersPerPageResult> ObtenerOrdenesOCASA(string idTienda, int paginaActual, string urlFeeder, ConcurrentQueue<string> colaIdsCompartida)
+        public async Task<OrdersPerPageResult> ObtenerOrdenesOCASA(
+            string idTienda,
+            int paginaActual,
+            string urlFeeder,
+            ConcurrentQueue<string> colaIdsCompartida,
+            Action<string> onEstado = null,
+            CancellationToken cancellationToken = default)
         {
             var result = new OrdersPerPageResult();
             var tempOrdenes = new List<OrdenModel>();
@@ -262,7 +308,11 @@ namespace GITPolyByFabi198.Services
 
             if (esShopify && (paginaActual == 1 || _shopifyIdsCorreoCache == null))
             {
-                _shopifyIdsCorreoCache = await _enviaService.ObtenerShopifyIdsCorreoArgentinoAsync();
+                _shopifyIdsCorreoCache = await EjecutarConReintentosInfinitosAsync(
+                    () => _enviaService.ObtenerShopifyIdsCorreoArgentinoAsync(),
+                    "ObtenerShopifyIdsCorreoArgentino",
+                    onEstado,
+                    cancellationToken);
             }
 
             var formData = new Dictionary<string, string>
@@ -273,84 +323,94 @@ namespace GITPolyByFabi198.Services
                 { "tg_paginate_orders_no", paginaActual.ToString() }, { "_", "" }
             };
 
-            try
+            // Reintentamos esta misma página hasta que GIT devuelva un JSON válido con el nodo "orders"
+            string jsonResponse = await EjecutarConReintentosInfinitosAsync(async () =>
             {
-                string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
+                string resp = await _authService.PostJsonFeederAsync(urlFeeder, formData);
+                if (string.IsNullOrWhiteSpace(resp) || resp.TrimStart().StartsWith("<"))
+                    throw new Exception("GIT devolvió respuesta vacía o HTML en lugar de JSON.");
 
-                using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
+                using var testDoc = JsonDocument.Parse(resp);
+                if (!testDoc.RootElement.TryGetProperty("orders", out var ordersCheck) ||
+                    ordersCheck.ValueKind != JsonValueKind.Array)
                 {
-                    JsonElement root = doc.RootElement;
+                    throw new Exception("JSON de GIT sin array 'orders'.");
+                }
 
-                    if (root.TryGetProperty("orders", out JsonElement ordersArray) && ordersArray.ValueKind == JsonValueKind.Array)
+                return resp;
+            }, $"Pág {paginaActual}", onEstado, cancellationToken);
+
+            using (JsonDocument doc = JsonDocument.Parse(jsonResponse))
+            {
+                JsonElement root = doc.RootElement;
+                JsonElement ordersArray = root.GetProperty("orders");
+
+                int cantidadDeOrdenes = ordersArray.GetArrayLength();
+                System.Diagnostics.Debug.WriteLine($"Cantidad de ordenes (Pág {paginaActual}): {cantidadDeOrdenes}");
+
+                // Única condición de corte: el servidor respondió bien y la página ya no tiene órdenes
+                if (cantidadDeOrdenes == 0)
+                {
+                    result.HayMasPaginas = false;
+                    result.Ordenes = tempOrdenes;
+                    return result;
+                }
+
+                foreach (JsonElement orden in ordersArray.EnumerateArray())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+
+                    string claseCss = "";
+                    if (orden.TryGetProperty("__row_attributes", out JsonElement rowAttrs) && rowAttrs.TryGetProperty("class", out JsonElement classProp))
                     {
-                        int cantidadDeOrdenes = ordersArray.GetArrayLength();
-                        System.Diagnostics.Debug.WriteLine($"Cantidad de ordenes: {cantidadDeOrdenes}");
+                        claseCss = classProp.GetString() ?? "";
+                    }
 
-                        if (cantidadDeOrdenes == 0)
+                    string actionsHtml = orden.GetProperty("actions").GetString() ?? "";
+                    string idOrden = ExtraerIdDeActions(actionsHtml);
+
+                    if (esShopify)
+                    {
+                        // 1. En Shopify (279): traemos solo las órdenes en amarillo (sin preparar)
+                        if (!string.Equals(claseCss, "no_serials", StringComparison.OrdinalIgnoreCase))
+                            continue;
+
+                        // 2. Verificamos que el método de envío en Envia.com sea Correo Argentino (domicilio o sucursal)
+                        string rawFila = orden.GetRawText();
+                        string shopifyId = EnviaService.ExtraerShopifyId(rawFila);
+
+                        if (string.IsNullOrWhiteSpace(shopifyId))
                         {
-                            result.HayMasPaginas = false;
-                            result.Ordenes = tempOrdenes;
+                            string htmlOrden = await EjecutarConReintentosInfinitosAsync(async () =>
+                            {
+                                string html = await _authService.GetHtmlPageAsync($"{UrlModel.BuscarOrden}{idOrden}");
+                                if (string.IsNullOrWhiteSpace(html) || !html.Contains("<html", StringComparison.OrdinalIgnoreCase))
+                                    throw new Exception("HTML incompleto de orden en GIT.");
+                                return html;
+                            }, $"ShopifyId Orden {idOrden}", onEstado, cancellationToken);
 
-                            return result;
+                            shopifyId = EnviaService.ExtraerShopifyId(htmlOrden);
                         }
 
-                        foreach (JsonElement orden in ordersArray.EnumerateArray())
-                        {
-                            string claseCss = "";
-                            if (orden.TryGetProperty("__row_attributes", out JsonElement rowAttrs) && rowAttrs.TryGetProperty("class", out JsonElement classProp))
-                            {
-                                claseCss = classProp.GetString() ?? "";
-                            }
-
-                            string actionsHtml = orden.GetProperty("actions").GetString() ?? "";
-                            string idOrden = ExtraerIdDeActions(actionsHtml);
-
-                            if (esShopify)
-                            {
-                                // 1. En Shopify (279): traemos solo las órdenes en amarillo (sin preparar)
-                                if (!string.Equals(claseCss, "no_serials", StringComparison.OrdinalIgnoreCase))
-                                    continue;
-
-                                // 2. Verificamos que el método de envío en Envia.com sea Correo Argentino (domicilio o sucursal)
-                                string rawFila = orden.GetRawText();
-                                string shopifyId = EnviaService.ExtraerShopifyId(rawFila);
-
-                                if (string.IsNullOrWhiteSpace(shopifyId))
-                                {
-                                    string htmlOrden = await _authService.GetHtmlPageAsync($"{UrlModel.BuscarOrden}{idOrden}");
-                                    shopifyId = EnviaService.ExtraerShopifyId(htmlOrden);
-                                }
-
-                                if (string.IsNullOrWhiteSpace(shopifyId) || _shopifyIdsCorreoCache == null || !_shopifyIdsCorreoCache.Contains(shopifyId))
-                                    continue;
-                            }
-                            else
-                            {
-                                // En Mallweb / Surfweb: filtramos por MERCADO ENVÍOS y descartamos las cerradas
-                                string mlCarrier = orden.TryGetProperty("ml_carrier", out JsonElement mlProp)
-                                    ? (mlProp.GetString() ?? "")
-                                    : "";
-
-                                if (!mlCarrier.Contains("MERCADO ENVÍOS")) continue;
-                                if (claseCss == "all_pls_closed") continue;
-                            }
-
-                            tempOrdenes.Add(new OrdenModel { Id = idOrden });
-                        }
-
-                        result.Ordenes = tempOrdenes;
-                        result.HayMasPaginas = true;
+                        if (string.IsNullOrWhiteSpace(shopifyId) || _shopifyIdsCorreoCache == null || !_shopifyIdsCorreoCache.Contains(shopifyId))
+                            continue;
                     }
                     else
                     {
-                        result.HayMasPaginas = false;
+                        // En Mallweb / Surfweb: filtramos por MERCADO ENVÍOS y descartamos las cerradas
+                        string mlCarrier = orden.TryGetProperty("ml_carrier", out JsonElement mlProp)
+                            ? (mlProp.GetString() ?? "")
+                            : "";
+
+                        if (!mlCarrier.Contains("MERCADO ENVÍOS")) continue;
+                        if (claseCss == "all_pls_closed") continue;
                     }
+
+                    tempOrdenes.Add(new OrdenModel { Id = idOrden });
                 }
-            }
-            catch (Exception ex)
-            {
-                System.Diagnostics.Debug.WriteLine($"Error en Tarea 1 (Pág {paginaActual}): {ex.Message}");
-                result.HayMasPaginas = false;
+
+                result.Ordenes = tempOrdenes;
+                result.HayMasPaginas = true;
             }
 
             return result;
@@ -370,123 +430,131 @@ namespace GITPolyByFabi198.Services
             return "000000";
         }
 
-        public async Task<(string descripcion, string etiqueta)> EnriquecerOrden(string id)
+        public async Task<(string descripcion, string etiqueta)> EnriquecerOrden(
+            string id,
+            CancellationToken cancellationToken = default)
         {
-            try
+            string urlOrden = $"{UrlModel.BuscarOrden}{id}";
+            string htmlContent = await EjecutarConReintentosInfinitosAsync(async () =>
             {
-                string urlOrden = $"{UrlModel.BuscarOrden}{id}";
-                string htmlContent = await _authService.GetHtmlPageAsync(urlOrden);
+                string html = await _authService.GetHtmlPageAsync(urlOrden);
+                if (string.IsNullOrWhiteSpace(html) || !html.Contains("<html", StringComparison.OrdinalIgnoreCase))
+                    throw new Exception("HTML vacío o incompleto al enriquecer orden.");
+                return html;
+            }, $"EnriquecerOrden HTML {id}", null, cancellationToken);
 
-                HtmlDocument doc = new HtmlDocument();
-                doc.LoadHtml(htmlContent);
+            HtmlDocument doc = new HtmlDocument();
+            doc.LoadHtml(htmlContent);
 
-                var filasArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]");
+            var filasArticulos = doc.DocumentNode.SelectNodes("//table[@id='widget']//tr[contains(@class,'even') or contains(@class,'odd')]");
 
-                string articuloScrapeado = "Sin descripción";
+            string articuloScrapeado = "Sin descripción";
 
-                if (filasArticulos != null && filasArticulos.Count > 0)
+            if (filasArticulos != null && filasArticulos.Count > 0)
+            {
+                var primeraFila = filasArticulos[0];
+                var celdaId = primeraFila.SelectSingleNode("./td[1]");
+                var celdaNombre = primeraFila.SelectSingleNode("./td[2]");
+                var inputCantidad = primeraFila.SelectSingleNode("./td[3]//input")
+                                    ?? primeraFila.SelectSingleNode(".//input[contains(@name, 'quantity')]");
+
+                string idArticulo = celdaId != null ? WebUtility.HtmlDecode(celdaId.InnerText.Trim()) : "";
+                string nombrePrimerArticulo = celdaNombre != null ? WebUtility.HtmlDecode(celdaNombre.InnerText.Trim()) : "Sin descripción";
+                string cantidadRaw = inputCantidad != null ? inputCantidad.GetAttributeValue("value", "").Trim() : "";
+
+                string cantidadLimpia = cantidadRaw;
+                if (decimal.TryParse(cantidadRaw.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal cantNum))
                 {
-                    var primeraFila = filasArticulos[0];
-                    var celdaId = primeraFila.SelectSingleNode("./td[1]");
-                    var celdaNombre = primeraFila.SelectSingleNode("./td[2]");
-                    var inputCantidad = primeraFila.SelectSingleNode("./td[3]//input")
-                                        ?? primeraFila.SelectSingleNode(".//input[contains(@name, 'quantity')]");
+                    cantidadLimpia = ((int)cantNum).ToString();
+                }
 
-                    string idArticulo = celdaId != null ? WebUtility.HtmlDecode(celdaId.InnerText.Trim()) : "";
-                    string nombrePrimerArticulo = celdaNombre != null ? WebUtility.HtmlDecode(celdaNombre.InnerText.Trim()) : "Sin descripción";
-                    string cantidadRaw = inputCantidad != null ? inputCantidad.GetAttributeValue("value", "").Trim() : "";
+                bool tieneMother = false;
+                bool tieneGabinete = false;
+                bool tieneRam = false;
+                bool tieneSolido = false;
+                bool tieneMicro = false;
 
-                    string cantidadLimpia = cantidadRaw;
-                    if (decimal.TryParse(cantidadRaw.Replace(",", "."), NumberStyles.Any, CultureInfo.InvariantCulture, out decimal cantNum))
+                if (filasArticulos.Count >= 3)
+                {
+                    foreach (var fila in filasArticulos)
                     {
-                        cantidadLimpia = ((int)cantNum).ToString();
+                        var nodoNombre = fila.SelectSingleNode("./td[2]");
+                        if (nodoNombre == null) continue;
+
+                        string nombreArticulo = WebUtility.HtmlDecode(nodoNombre.InnerText.Trim()).ToLower();
+
+                        if (nombreArticulo.Contains("mother") || nombreArticulo.Contains("placa madre")) tieneMother = true;
+                        else if (nombreArticulo.Contains("gabinete") || nombreArticulo.Contains("kit gabinete")) tieneGabinete = true;
+                        else if (nombreArticulo.Contains("memoria") || nombreArticulo.Contains("ram")) tieneRam = true;
+                        else if (nombreArticulo.Contains("ssd") || nombreArticulo.Contains("solido") || nombreArticulo.Contains("sólido")) tieneSolido = true;
+                        else if (nombreArticulo.Contains("intel") || nombreArticulo.Contains("amd") || nombreArticulo.Contains("microprocesador") || nombreArticulo.Contains("procesador")) tieneMicro = true;
                     }
+                }
 
-                    bool tieneMother = false;
-                    bool tieneGabinete = false;
-                    bool tieneRam = false;
-                    bool tieneSolido = false;
-                    bool tieneMicro = false;
+                if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
+                {
+                    articuloScrapeado = "PC";
+                }
+                else if (tieneMicro && tieneRam && tieneMother)
+                {
+                    articuloScrapeado = "Combo";
+                }
+                else
+                {
+                    string idListaEmpaque = ExtraerIdListaEmpaque(doc);
+                    string codigoFabricante = await ObtenerCodigoFabricanteDesdeFeederAsync(idListaEmpaque, nombrePrimerArticulo);
 
-                    if (filasArticulos.Count >= 3)
+                    string sufijoCodFab = !string.IsNullOrWhiteSpace(codigoFabricante) ? $" [{codigoFabricante}]" : "";
+                    string sufijoId = !string.IsNullOrEmpty(idArticulo) ? $" ({idArticulo})" : "";
+                    string sufijoCantidad = !string.IsNullOrEmpty(cantidadLimpia) ? $" (x{cantidadLimpia})" : "";
+
+                    articuloScrapeado = $"{nombrePrimerArticulo}{sufijoCodFab}{sufijoId}{sufijoCantidad}";
+                }
+            }
+
+            string etiquetaScrapeada = "Sin Etiqueta";
+            string fechaEtiqueta = "";
+            string urlFeeder = $"{UrlModel.EtiquetaOrden}{id}";
+            var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
+
+            string jsonResponse = await EjecutarConReintentosInfinitosAsync(async () =>
+            {
+                string resp = await _authService.PostJsonFeederAsync(urlFeeder, formData);
+                if (string.IsNullOrWhiteSpace(resp) || resp.TrimStart().StartsWith("<"))
+                    throw new Exception("GIT devolvió respuesta vacía o HTML en feeder_documents.");
+                return resp;
+            }, $"EnriquecerOrden Docs {id}", null, cancellationToken);
+
+            using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+            {
+                JsonElement root = jsonDoc.RootElement;
+                if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
+                {
+                    JsonElement primerDoc = docs[0];
+                    string namePdf = primerDoc.GetProperty("name").GetString() ?? "";
+                    etiquetaScrapeada = _labelService.FormatearNombreEtiqueta(namePdf);
+
+                    if (primerDoc.TryGetProperty("download", out JsonElement downloadProp))
                     {
-                        foreach (var fila in filasArticulos)
+                        string downloadHtml = downloadProp.GetString() ?? "";
+                        HtmlDocument linkDoc = new HtmlDocument();
+                        linkDoc.LoadHtml(downloadHtml);
+                        var aTag = linkDoc.DocumentNode.SelectSingleNode("//a");
+                        if (aTag != null)
                         {
-                            var nodoNombre = fila.SelectSingleNode("./td[2]");
-                            if (nodoNombre == null) continue;
-
-                            string nombreArticulo = WebUtility.HtmlDecode(nodoNombre.InnerText.Trim()).ToLower();
-
-                            if (nombreArticulo.Contains("mother") || nombreArticulo.Contains("placa madre")) tieneMother = true;
-                            else if (nombreArticulo.Contains("gabinete") || nombreArticulo.Contains("kit gabinete")) tieneGabinete = true;
-                            else if (nombreArticulo.Contains("memoria") || nombreArticulo.Contains("ram")) tieneRam = true;
-                            else if (nombreArticulo.Contains("ssd") || nombreArticulo.Contains("solido") || nombreArticulo.Contains("sólido")) tieneSolido = true;
-                            else if (nombreArticulo.Contains("intel") || nombreArticulo.Contains("amd") || nombreArticulo.Contains("microprocesador") || nombreArticulo.Contains("procesador")) tieneMicro = true;
+                            string urlPdf = UrlModel.DescargarEtiqueta + aTag.GetAttributeValue("href", "");
+                            fechaEtiqueta = await _labelService.ObtenerFechaDesdeUrlPdfAsync(urlPdf);
                         }
                     }
-
-                    if (tieneMother && tieneGabinete && tieneRam && tieneSolido && tieneMicro)
-                    {
-                        articuloScrapeado = "PC";
-                    }
-                    else if (tieneMicro && tieneRam && tieneMother)
-                    {
-                        articuloScrapeado = "Combo";
-                    }
-                    else
-                    {
-                        string idListaEmpaque = ExtraerIdListaEmpaque(doc);
-                        string codigoFabricante = await ObtenerCodigoFabricanteDesdeFeederAsync(idListaEmpaque, nombrePrimerArticulo);
-
-                        string sufijoCodFab = !string.IsNullOrWhiteSpace(codigoFabricante) ? $" [{codigoFabricante}]" : "";
-                        string sufijoId = !string.IsNullOrEmpty(idArticulo) ? $" ({idArticulo})" : "";
-                        string sufijoCantidad = !string.IsNullOrEmpty(cantidadLimpia) ? $" (x{cantidadLimpia})" : "";
-
-                        articuloScrapeado = $"{nombrePrimerArticulo}{sufijoCodFab}{sufijoId}{sufijoCantidad}";
-                    }
                 }
-
-                string etiquetaScrapeada = "Sin Etiqueta";
-                string fechaEtiqueta = "";
-                string urlFeeder = $"{UrlModel.EtiquetaOrden}{id}";
-                var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
-
-                string jsonResponse = await _authService.PostJsonFeederAsync(urlFeeder, formData);
-                using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
-                {
-                    JsonElement root = jsonDoc.RootElement;
-                    if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
-                    {
-                        JsonElement primerDoc = docs[0];
-                        string namePdf = primerDoc.GetProperty("name").GetString() ?? "";
-                        etiquetaScrapeada = _labelService.FormatearNombreEtiqueta(namePdf);
-
-                        if (primerDoc.TryGetProperty("download", out JsonElement downloadProp))
-                        {
-                            string downloadHtml = downloadProp.GetString() ?? "";
-                            HtmlDocument linkDoc = new HtmlDocument();
-                            linkDoc.LoadHtml(downloadHtml);
-                            var aTag = linkDoc.DocumentNode.SelectSingleNode("//a");
-                            if (aTag != null)
-                            {
-                                string urlPdf = UrlModel.DescargarEtiqueta + aTag.GetAttributeValue("href", "");
-                                fechaEtiqueta = await _labelService.ObtenerFechaDesdeUrlPdfAsync(urlPdf);
-                            }
-                        }
-                    }
-                }
-
-                if (!string.IsNullOrEmpty(fechaEtiqueta))
-                {
-                    articuloScrapeado = $"{articuloScrapeado} [{fechaEtiqueta}]";
-                }
-
-                return (articuloScrapeado, etiquetaScrapeada);
             }
-            catch
+
+            if (!string.IsNullOrEmpty(fechaEtiqueta))
             {
-                return ("Detalle no disponible", "Error");
+                articuloScrapeado = $"{articuloScrapeado} [{fechaEtiqueta}]";
             }
+
+            return (articuloScrapeado, etiquetaScrapeada);
         }
     }
 
