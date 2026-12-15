@@ -43,6 +43,7 @@ namespace GITPolyByFabi198.Views
         private bool _ordenCargada;
         private bool _cerrandoListaDeEmpaque;
         private bool _sincronizandoSeleccion;
+        private string _idOrdenEtiquetaImpresa = "";
 
         public Orders()
     : this(
@@ -684,13 +685,26 @@ namespace GITPolyByFabi198.Views
 
         private async void BtnEtiqueta_Click(object sender, RoutedEventArgs e)
         {
+            string idOrdenActual = !string.IsNullOrWhiteSpace(ViewModel.DetallesActuales?.Id)
+                ? ViewModel.DetallesActuales.Id
+                : _idOrdenMain;
+
+            if (!string.IsNullOrWhiteSpace(idOrdenActual) &&
+                string.Equals(_idOrdenEtiquetaImpresa, idOrdenActual, StringComparison.OrdinalIgnoreCase))
+            {
+                var confirmacion = MessageBox.Show(
+                    $"La etiqueta de la orden #{idOrdenActual} ya fue enviada a imprimir.\n\n¿Realmente querés mandarla a imprimir otra vez?",
+                    "Etiqueta ya impresa",
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Question);
+
+                if (confirmacion != MessageBoxResult.Yes)
+                    return;
+            }
+
             if (ViewModel.EsTiendaShopify)
             {
-                string idOrden = !string.IsNullOrWhiteSpace(ViewModel.DetallesActuales?.Id)
-                    ? ViewModel.DetallesActuales.Id
-                    : _idOrdenMain;
-
-                if (string.IsNullOrWhiteSpace(idOrden))
+                if (string.IsNullOrWhiteSpace(idOrdenActual))
                 {
                     MessageBox.Show("Seleccioná o cargá una orden primero.", "Aviso", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
@@ -702,7 +716,7 @@ namespace GITPolyByFabi198.Views
                 try
                 {
                     var (exito, rutaPdf, mensaje) = await ViewModel.ProcesarEtiquetaShopifyEnSegundoPlanoAsync(
-                        idOrden,
+                        idOrdenActual,
                         paso => Dispatcher.Invoke(() => MostrarOverlayAccion(paso)));
 
                     if (!exito || string.IsNullOrWhiteSpace(rutaPdf))
@@ -713,6 +727,7 @@ namespace GITPolyByFabi198.Views
 
                     MostrarOverlayAccion("Mandando etiqueta a la impresora...");
                     await _labelService.ImprimirPdfLocalAsync(rutaPdf);
+                    _idOrdenEtiquetaImpresa = idOrdenActual;
                 }
                 catch (Exception ex)
                 {
@@ -740,6 +755,8 @@ namespace GITPolyByFabi198.Views
                         ViewModel.IdTiendaSeleccionada,
                         "",
                         ViewModel.DetallesActuales.Id);
+
+                    _idOrdenEtiquetaImpresa = ViewModel.DetallesActuales.Id;
                 }
                 catch (Exception ex)
                 {
@@ -758,6 +775,7 @@ namespace GITPolyByFabi198.Views
             if (string.IsNullOrEmpty(idOrden) || !_webViewInicializado) return;
 
             _cerrandoListaDeEmpaque = false;
+            _idOrdenEtiquetaImpresa = "";
             Cursor = Cursors.Wait;
             MostrarOverlayAccion($"Cargando orden {idOrden}...");
 
