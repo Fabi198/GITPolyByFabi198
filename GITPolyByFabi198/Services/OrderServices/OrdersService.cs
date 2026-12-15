@@ -321,84 +321,108 @@ namespace GITPolyByFabi198.Services.OrderServices
         }
 
         public async Task<(string descripcion, string etiqueta)> EnriquecerOrden(
-            string id,
-            CancellationToken cancellationToken = default)
+    string id,
+    CancellationToken cancellationToken = default)
         {
-            string urlOrden = $"{UrlModel.BuscarOrden}{id}";
-            string htmlContent = await GitRetryPolicy.EjecutarConReintentosInfinitosAsync(async () =>
+            var idsLimpios = (id ?? "")
+                .Split(new[] { ' ', ',', '/', '-' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(x => x.All(char.IsDigit))
+                .ToList();
+
+            if (idsLimpios.Count == 0)
+                return ($"ID inválido ({id})", "Sin Etiqueta");
+
+            string idConsultar = idsLimpios[0];
+            string sufijoMultiOrden = idsLimpios.Count > 1
+                ? $" [+{idsLimpios.Count - 1}: {string.Join(", ", idsLimpios.Skip(1))}]"
+                : "";
+
+            try
             {
-                string html = await _authService.GetHtmlPageAsync(urlOrden, cancellationToken);
-                if (string.IsNullOrWhiteSpace(html) || !html.Contains("<html", StringComparison.OrdinalIgnoreCase))
-                    throw new Exception("HTML vacío o incompleto al enriquecer orden.");
-                return html;
-            }, $"EnriquecerOrden HTML {id}", null, cancellationToken);
-
-            var doc = new HtmlDocument();
-            doc.LoadHtml(htmlContent);
-
-            var (esPcOCombo, tipoDetectado, idArticulo, nombrePrimerArticulo, cantidadLimpia) =
-                GitOrderHtmlParser.ParsearArticulosOrden(doc);
-
-            string articuloScrapeado;
-            if (esPcOCombo)
-            {
-                articuloScrapeado = tipoDetectado;
-            }
-            else
-            {
-                string idListaEmpaque = GitOrderHtmlParser.ExtraerIdListaEmpaque(doc);
-                string codigoFabricante = await ObtenerCodigoFabricanteDesdeFeederAsync(idListaEmpaque, nombrePrimerArticulo);
-
-                string sufijoCodFab = !string.IsNullOrWhiteSpace(codigoFabricante) ? $" [{codigoFabricante}]" : "";
-                string sufijoId = !string.IsNullOrEmpty(idArticulo) ? $" ({idArticulo})" : "";
-                string sufijoCantidad = !string.IsNullOrEmpty(cantidadLimpia) ? $" (x{cantidadLimpia})" : "";
-
-                articuloScrapeado = $"{nombrePrimerArticulo}{sufijoCodFab}{sufijoId}{sufijoCantidad}";
-            }
-
-            string etiquetaScrapeada = "Sin Etiqueta";
-            string fechaEtiqueta = "";
-            string urlFeeder = $"{UrlModel.EtiquetaOrden}{id}";
-            var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
-
-            string jsonResponse = await GitRetryPolicy.EjecutarConReintentosInfinitosAsync(async () =>
-            {
-                string resp = await _authService.PostJsonFeederAsync(urlFeeder, formData, cancellationToken);
-                if (string.IsNullOrWhiteSpace(resp) || resp.TrimStart().StartsWith("<"))
-                    throw new Exception("GIT devolvió respuesta vacía o HTML en feeder_documents.");
-                return resp;
-            }, $"EnriquecerOrden Docs {id}", null, cancellationToken);
-
-            using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
-            {
-                JsonElement root = jsonDoc.RootElement;
-                if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
+                string urlOrden = $"{UrlModel.BuscarOrden}{idConsultar}";
+                string htmlContent = await GitRetryPolicy.EjecutarConReintentosLimitadosAsync(async () =>
                 {
-                    JsonElement primerDoc = docs[0];
-                    string namePdf = primerDoc.GetProperty("name").GetString() ?? "";
-                    etiquetaScrapeada = _labelService.FormatearNombreEtiqueta(namePdf);
+                    string html = await _authService.GetHtmlPageAsync(urlOrden, cancellationToken);
+                    if (string.IsNullOrWhiteSpace(html) || !html.Contains("<html", StringComparison.OrdinalIgnoreCase))
+                        throw new Exception("HTML vacío o incompleto al enriquecer orden.");
+                    return html;
+                }, $"EnriquecerOrden HTML {idConsultar}", maxReintentos: 3, cancellationToken: cancellationToken);
 
-                    if (primerDoc.TryGetProperty("download", out JsonElement downloadProp))
+                var doc = new HtmlDocument();
+                doc.LoadHtml(htmlContent);
+
+                var (esPcOCombo, tipoDetectado, idArticulo, nombrePrimerArticulo, cantidadLimpia) =
+                    GitOrderHtmlParser.ParsearArticulosOrden(doc);
+
+                string articuloScrapeado;
+                if (esPcOCombo)
+                {
+                    articuloScrapeado = tipoDetectado;
+                }
+                else
+                {
+                    string idListaEmpaque = GitOrderHtmlParser.ExtraerIdListaEmpaque(doc);
+                    string codigoFabricante = await ObtenerCodigoFabricanteDesdeFeederAsync(idListaEmpaque, nombrePrimerArticulo);
+
+                    string sufijoCodFab = !string.IsNullOrWhiteSpace(codigoFabricante) ? $" [{codigoFabricante}]" : "";
+                    string sufijoId = !string.IsNullOrEmpty(idArticulo) ? $" ({idArticulo})" : "";
+                    string sufijoCantidad = !string.IsNullOrEmpty(cantidadLimpia) ? $" (x{cantidadLimpia})" : "";
+
+                    articuloScrapeado = $"{nombrePrimerArticulo}{sufijoCodFab}{sufijoId}{sufijoCantidad}";
+                }
+
+                string etiquetaScrapeada = "Sin Etiqueta";
+                string fechaEtiqueta = "";
+                string urlFeeder = $"{UrlModel.EtiquetaOrden}{idConsultar}";
+                var formData = new Dictionary<string, string> { { "tg_paginate_documents_no", "1" }, { "_", "" } };
+
+                string jsonResponse = await GitRetryPolicy.EjecutarConReintentosLimitadosAsync(async () =>
+                {
+                    string resp = await _authService.PostJsonFeederAsync(urlFeeder, formData, cancellationToken);
+                    if (string.IsNullOrWhiteSpace(resp) || resp.TrimStart().StartsWith("<"))
+                        throw new Exception("GIT devolvió respuesta vacía o HTML en feeder_documents.");
+                    return resp;
+                }, $"EnriquecerOrden Docs {idConsultar}", maxReintentos: 3, cancellationToken: cancellationToken);
+
+                using (JsonDocument jsonDoc = JsonDocument.Parse(jsonResponse))
+                {
+                    JsonElement root = jsonDoc.RootElement;
+                    if (root.TryGetProperty("documents", out JsonElement docs) && docs.GetArrayLength() > 0)
                     {
-                        string downloadHtml = downloadProp.GetString() ?? "";
-                        var linkDoc = new HtmlDocument();
-                        linkDoc.LoadHtml(downloadHtml);
-                        var aTag = linkDoc.DocumentNode.SelectSingleNode("//a");
-                        if (aTag != null)
+                        JsonElement primerDoc = docs[0];
+                        string namePdf = primerDoc.GetProperty("name").GetString() ?? "";
+                        etiquetaScrapeada = _labelService.FormatearNombreEtiqueta(namePdf);
+
+                        if (primerDoc.TryGetProperty("download", out JsonElement downloadProp))
                         {
-                            string urlPdf = UrlModel.DescargarEtiqueta + aTag.GetAttributeValue("href", "");
-                            fechaEtiqueta = await _labelService.ObtenerFechaDesdeUrlPdfAsync(urlPdf);
+                            string downloadHtml = downloadProp.GetString() ?? "";
+                            var linkDoc = new HtmlDocument();
+                            linkDoc.LoadHtml(downloadHtml);
+                            var aTag = linkDoc.DocumentNode.SelectSingleNode("//a");
+                            if (aTag != null)
+                            {
+                                string urlPdf = UrlModel.DescargarEtiqueta + aTag.GetAttributeValue("href", "");
+                                fechaEtiqueta = await _labelService.ObtenerFechaDesdeUrlPdfAsync(urlPdf);
+                            }
                         }
                     }
                 }
-            }
 
-            if (!string.IsNullOrEmpty(fechaEtiqueta))
+                if (!string.IsNullOrEmpty(fechaEtiqueta))
+                {
+                    articuloScrapeado = $"{articuloScrapeado} [{fechaEtiqueta}]";
+                }
+
+                return ($"{articuloScrapeado}{sufijoMultiOrden}", etiquetaScrapeada);
+            }
+            catch (OperationCanceledException)
             {
-                articuloScrapeado = $"{articuloScrapeado} [{fechaEtiqueta}]";
+                throw;
             }
-
-            return (articuloScrapeado, etiquetaScrapeada);
+            catch
+            {
+                return ($"No se pudo consultar orden #{idConsultar} en GIT{sufijoMultiOrden}", "Error GIT");
+            }
         }
     }
 

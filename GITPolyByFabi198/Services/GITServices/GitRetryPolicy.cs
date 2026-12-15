@@ -36,5 +36,43 @@ namespace GITPolyByFabi198.Services.GITServices
                 }
             }
         }
+
+        public static async Task<T> EjecutarConReintentosLimitadosAsync<T>(
+    Func<Task<T>> accion,
+    string operacion,
+    int maxReintentos = 3,
+    int esperaBaseMs = 2000,
+    CancellationToken cancellationToken = default)
+        {
+            int intento = 0;
+
+            while (true)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                try
+                {
+                    return await accion();
+                }
+                catch (OperationCanceledException)
+                {
+                    throw;
+                }
+                catch (Exception ex)
+                {
+                    intento++;
+                    if (intento >= maxReintentos)
+                    {
+                        System.Diagnostics.Debug.WriteLine(
+                            $"[GIT ABORTADO] {operacion}: se alcanzó el máximo de {maxReintentos} reintentos. Error: {ex.Message}");
+                        throw;
+                    }
+
+                    int esperaMs = esperaBaseMs * intento;
+                    System.Diagnostics.Debug.WriteLine(
+                        $"[GIT REINTENTO #{intento}/{maxReintentos}] {operacion}: {ex.Message} (esperando {esperaMs}ms)");
+                    await Task.Delay(esperaMs, cancellationToken);
+                }
+            }
+        }
     }
 }
