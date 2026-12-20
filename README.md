@@ -38,11 +38,19 @@ Aplicación de escritorio desarrollada en **WPF + .NET 8** orientada a la gesti�
 ## 📸 Screenshots
 
 <p align="center">
-  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_mallweb.png" width="750">
-  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Order_full_view.png" width="750">
-  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_flex.png" width="750">
-  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Main_screen.png" width="750">
-  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Config_screen.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Main_Screen.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_Flex.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_Shopify.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_By_Article.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_Dark_Mode.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Orders_7d.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/GIT+_History.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/GIT+_StockBySerial.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/GIT+_Main_Stock.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Config_Screen.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Config_Screen_Filters.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/Users_Screen.png" width="750">
+  <img src="https://github.com/Fabi198/GITPolyByFabi198/blob/master/Images/New_Profile_Screen.png" width="750">
 </p>
 
 ---
